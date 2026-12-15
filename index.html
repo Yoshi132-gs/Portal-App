@@ -2036,7 +2036,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = "v1.0.7";
+    const APP_VERSION = "v1.0.8";
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -3418,6 +3418,10 @@
         limeTotalUnread = 0;
       } else {
         limeTotalUnread = limeChats.reduce((sum, chat) => {
+          // 今開いているトークは閲覧中なので、全体の未読バッジに含めない。
+          if (window.isLimeChatRoomVisibleAndFocused && window.isLimeChatRoomVisibleAndFocused(chat.id)) {
+            return sum;
+          }
           const cnt = (chat.unreadCounts && typeof chat.unreadCounts[myUid] === "number")
             ? chat.unreadCounts[myUid]
             : 0;
@@ -3595,9 +3599,11 @@
       listEl.innerHTML = limeChats.map((chat) => {
         const info = getChatDisplayInfo(chat);
         const isSelected = chat.id === activeLimeChatId;
-        const unread = (chat.unreadCounts && typeof chat.unreadCounts[myUid] === "number")
-          ? chat.unreadCounts[myUid]
-          : 0;
+        const unread = window.isLimeChatRoomVisibleAndFocused && window.isLimeChatRoomVisibleAndFocused(chat.id)
+          ? 0
+          : ((chat.unreadCounts && typeof chat.unreadCounts[myUid] === "number")
+            ? chat.unreadCounts[myUid]
+            : 0);
         const timeText = formatShortTime(chat.lastMessageAt || chat.updatedAt);
 
         const avatarHtml = info.isGroup
