@@ -3756,7 +3756,34 @@
         return;
       }
 
+      let previousDateKey = null;
       area.innerHTML = msgs.map((msg) => {
+        const messageDate = new Date(msg.createdAt);
+        const validMessageDate = !Number.isNaN(messageDate.getTime());
+        const dateKey = validMessageDate
+          ? `${messageDate.getFullYear()}-${messageDate.getMonth()}-${messageDate.getDate()}`
+          : null;
+        let dateDivider = "";
+        if (validMessageDate && dateKey !== previousDateKey) {
+          const today = new Date();
+          today.setHours(0, 0, 0, 0);
+          const yesterday = new Date(today);
+          yesterday.setDate(yesterday.getDate() - 1);
+          const messageDay = new Date(messageDate);
+          messageDay.setHours(0, 0, 0, 0);
+          let dateLabel = `${messageDate.getMonth() + 1}月${messageDate.getDate()}日`;
+          if (messageDay.getTime() === today.getTime()) {
+            dateLabel = "今日";
+          } else if (messageDay.getTime() === yesterday.getTime()) {
+            dateLabel = "昨日";
+          }
+          dateDivider = `
+            <div class="flex justify-center py-2">
+              <span class="rounded-full bg-slate-200/80 text-slate-500 text-[10px] font-medium px-3 py-1">${escapeHtml(dateLabel)}</span>
+            </div>
+          `;
+        }
+        if (dateKey !== null) previousDateKey = dateKey;
         const isMine = msg.senderUid === myUid;
         const timeStr = formatShortTime(msg.createdAt);
 
@@ -3773,6 +3800,7 @@
             : "";
 
           return `
+            ${dateDivider}
             <div class="flex items-end justify-end gap-1.5">
               <div class="flex flex-col items-end text-[10px] text-slate-500 leading-tight shrink-0 mb-0.5">
                 ${readLabel ? `<span class="font-semibold text-slate-600">${escapeHtml(readLabel)}</span>` : ""}
@@ -3787,6 +3815,7 @@
           const sender = profiles[msg.senderUid] || {};
           const senderName = sender.limeName || sender.customId || "ユーザー";
           return `
+            ${dateDivider}
             <div class="flex items-start gap-2.5">
               <div class="w-9 h-9 rounded-full bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-xs font-bold text-lime-700 shrink-0 shadow-sm mt-0.5">
                 ${renderAvatarInner(sender.avatarDataUrl, senderName)}
