@@ -1797,6 +1797,7 @@
           updatedAt: new Date().toISOString()
         };
         if (state.layout !== undefined) payload.layout = state.layout;
+        if (state.layoutUpdatedAt !== undefined) payload.layoutUpdatedAt = state.layoutUpdatedAt;
         if (state.wallpaper !== undefined) payload.wallpaper = state.wallpaper;
         if (state.hiddenDynamicAppIds !== undefined) payload.hiddenDynamicAppIds = state.hiddenDynamicAppIds;
         if (state.avatarDataUrl !== undefined) payload.avatarDataUrl = state.avatarDataUrl;
@@ -2102,12 +2103,14 @@
 
     const TOTAL_SLOTS = 24;
     const STORAGE_KEY_LAYOUT = "portal_app_layout_v1";
+    const STORAGE_KEY_LAYOUT_UPDATED_AT = "portal_app_layout_updated_at_v1";
     const STORAGE_KEY_WALLPAPER = "portal_app_wallpaper_v1";
 
     let dynamicApps = [];
     let hiddenDynamicAppIds = [];
     let inboxRequests = [];
     let portalLayout = loadInitialLayout();
+    let layoutUpdatedAt = Number(localStorage.getItem(STORAGE_KEY_LAYOUT_UPDATED_AT) || 0);
     let wallpaperDataUrl = localStorage.getItem(STORAGE_KEY_WALLPAPER) || null;
     let isEditMode = false;
     let draggedSlotIndex = null;
@@ -2271,6 +2274,8 @@
     function persistPortalState(syncCloud = true) {
       try {
         localStorage.setItem(STORAGE_KEY_LAYOUT, JSON.stringify(portalLayout));
+        layoutUpdatedAt = Date.now();
+        localStorage.setItem(STORAGE_KEY_LAYOUT_UPDATED_AT, String(layoutUpdatedAt));
         if (wallpaperDataUrl) {
           localStorage.setItem(STORAGE_KEY_WALLPAPER, wallpaperDataUrl);
         } else {
@@ -2282,6 +2287,7 @@
       if (syncCloud && window.savePortalStateToCloud) {
         window.savePortalStateToCloud({
           layout: portalLayout,
+          layoutUpdatedAt,
           wallpaper: wallpaperDataUrl
         });
       }
@@ -2301,10 +2307,19 @@
         hiddenDynamicAppIds = data.hiddenDynamicAppIds.filter((id) => typeof id === "string");
       }
       if (Array.isArray(data.layout)) {
-        portalLayout = sanitizeLayout(data.layout);
-        try {
-          localStorage.setItem(STORAGE_KEY_LAYOUT, JSON.stringify(portalLayout));
-        } catch (e) {}
+        const cloudLayoutUpdatedAt = Number(data.layoutUpdatedAt || 0);
+        const hasLocalLayout = localStorage.getItem(STORAGE_KEY_LAYOUT) !== null;
+        // ローカルの方が新しければ、古いクラウド配置で上書きしない。
+        if (hasLocalLayout && layoutUpdatedAt > cloudLayoutUpdatedAt) {
+          window.savePortalStateToCloud({ layout: portalLayout, layoutUpdatedAt });
+        } else {
+          portalLayout = sanitizeLayout(data.layout);
+          layoutUpdatedAt = cloudLayoutUpdatedAt || Date.now();
+          try {
+            localStorage.setItem(STORAGE_KEY_LAYOUT, JSON.stringify(portalLayout));
+            localStorage.setItem(STORAGE_KEY_LAYOUT_UPDATED_AT, String(layoutUpdatedAt));
+          } catch (e) {}
+        }
       }
       if (data.wallpaper !== undefined) {
         wallpaperDataUrl = data.wallpaper || null;
