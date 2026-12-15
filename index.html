@@ -1292,6 +1292,13 @@
     class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/95 border border-slate-700 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-2xl opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap"
   ></div>
 
+  <div id="storeAppViewer" class="app-viewer closed fixed inset-0 z-40 bg-slate-950 flex flex-col">
+    <header class="bg-slate-900/95 border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3"><button type="button" onclick="closeStoreApp()" class="bg-slate-800 text-white text-xs px-3.5 py-2 rounded-xl">ホーム</button><div><h2 class="text-sm font-bold text-white">ストア</h2><p class="text-[11px] text-slate-400">公開済みアプリをホーム画面に追加・削除</p></div></div>
+    </header>
+    <main class="flex-1 overflow-y-auto p-4 sm:p-6"><div class="max-w-2xl mx-auto"><p class="text-xs text-slate-400 mb-4">追加したアプリだけがホーム画面に表示されます。削除してもストアからは消えません。</p><div id="storeAppsList" class="space-y-3"></div></div></main>
+  </div>
+
   <!-- Firebase SDK (Authentication & Firestore) -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -2026,7 +2033,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = "v1.0.4";
+    const APP_VERSION = "v1.0.5";
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -2053,6 +2060,11 @@
         gradient: "linear-gradient(135deg, #10b981 0%, #047857 100%)",
         isBuiltIn: true,
         type: "external"
+      },
+      "app-store": {
+        id: "app-store", name: "ストア", url: "", emoji: "🛍️",
+        gradient: "linear-gradient(135deg, #0ea5e9 0%, #4f46e5 100%)",
+        isBuiltIn: true, type: "store"
       },
       "app-registry": {
         id: "app-registry",
@@ -2213,7 +2225,7 @@
         }
       }
 
-      Object.keys(allApps).forEach((appId) => {
+      Object.keys(BUILTIN_APPS).forEach((appId) => {
         if (!placedIds.has(appId)) {
           const emptyIdx = result.indexOf(null);
           if (emptyIdx !== -1) {
@@ -2235,7 +2247,7 @@
       } catch (e) {
         console.warn("ローカル配置読み込みエラー:", e);
       }
-      return sanitizeLayout(["grade", "study-island", "lime", "app-registry"]);
+      return sanitizeLayout(["grade", "study-island", "lime", "app-registry", "app-store"]);
     }
 
     function persistPortalState(syncCloud = true) {
@@ -2292,6 +2304,7 @@
       portalLayout = sanitizeLayout(portalLayout);
       renderAppGrid();
       renderPublishedAppsLists();
+      renderStoreAppsList();
     };
 
     function renderAppGrid() {
@@ -2577,6 +2590,8 @@
         openRegistryApp();
       } else if (app.type === "lime") {
         openLimeApp();
+      } else if (app.type === "store") {
+        openStoreApp();
       } else {
         openExternalApp(app);
       }
@@ -3003,14 +3018,7 @@
       if (!req) return;
       try {
         const newAppId = await window.approveAppRequestInCloud(req);
-        if (newAppId && !portalLayout.includes(newAppId)) {
-          const emptyIdx = portalLayout.indexOf(null);
-          if (emptyIdx !== -1) {
-            portalLayout[emptyIdx] = newAppId;
-            persistPortalState(true);
-          }
-        }
-        showToast(`「${req.name}」を承認しホームに追加しました！`);
+        showToast(`「${req.name}」を承認しました。ストアから追加できます。`);
       } catch (err) {
         console.error("承認エラー:", err);
         showToast("承認処理に失敗しました");
@@ -3025,6 +3033,47 @@
         console.error("却下エラー:", err);
         showToast("却下処理に失敗しました");
       }
+    }
+
+    function openStoreApp() {
+      renderStoreAppsList();
+      const v = document.getElementById("storeAppViewer");
+      v?.classList.remove("closed"); v?.classList.add("open");
+    }
+    function closeStoreApp() {
+      const v = document.getElementById("storeAppViewer");
+      v?.classList.remove("open"); v?.classList.add("closed");
+    }
+    function renderStoreAppsList() {
+      const host = document.getElementById("storeAppsList");
+      if (!host) return;
+      if (!dynamicApps.length) {
+        host.innerHTML = '<p class="text-xs text-slate-400 text-center py-10 bg-slate-900/60 rounded-2xl border border-slate-800">現在、公開中のアプリはありません</p>';
+        return;
+      }
+      host.innerHTML = dynamicApps.map((app) => {
+        const added = portalLayout.includes(app.id);
+        const icon = app.iconImage ? `<img src="${escapeHtml(app.iconImage)}" alt="" class="w-full h-full object-cover" />` : escapeHtml(app.emoji || "🚀");
+        const bg = app.iconImage ? "#1e293b" : escapeHtml(app.gradient || APP_GRADIENTS[0]);
+        return `<div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-3.5 flex items-center gap-3">
+          <div class="app-icon-box w-12 h-12 flex items-center justify-center text-2xl shrink-0 overflow-hidden" style="background:${bg}">${icon}</div>
+          <div class="min-w-0 flex-1"><p class="text-sm font-bold text-white truncate">${escapeHtml(app.name)}</p><p class="text-xs text-slate-400 mt-0.5 line-clamp-2">${escapeHtml(app.description || "説明はありません")}</p></div>
+          <button type="button" onclick="toggleStoreApp('${escapeHtml(app.id)}')" class="${added ? "bg-rose-600/20 text-rose-300 border-rose-500/30" : "bg-blue-600 text-white border-blue-500"} shrink-0 text-xs font-bold px-3.5 py-2 rounded-xl border">${added ? "削除" : "追加"}</button>
+        </div>`;
+      }).join("");
+    }
+    function toggleStoreApp(appId) {
+      if (portalLayout.includes(appId)) {
+        portalLayout = portalLayout.map(id => id === appId ? null : id);
+        persistPortalState(true); renderAppGrid(); renderStoreAppsList();
+        showToast("ホーム画面から削除しました"); return;
+      }
+      if (!dynamicApps.some(app => app.id === appId)) return;
+      const idx = portalLayout.indexOf(null);
+      if (idx < 0) { showToast("ホーム画面に空きがありません"); return; }
+      portalLayout[idx] = appId;
+      persistPortalState(true); renderAppGrid(); renderStoreAppsList();
+      showToast("ホーム画面に追加しました");
     }
 
     function renderPublishedAppsLists() {
