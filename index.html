@@ -2607,7 +2607,7 @@
       }
       if (hasRegistryNotification && window.currentUserRole === "admin") {
         addIcon("registry", "アプリ登録の通知を開く", "📲",
-          () => { openRegistryApp(); switchRegistryTab("inbox"); });
+          () => { hasRegistryNotification = false; updateViewerNotificationIcons(); openRegistryApp(); switchRegistryTab("inbox"); });
       }
     }
 
@@ -2928,11 +2928,6 @@
 
     window.onInboxRequestsUpdated = function (requests) {
       inboxRequests = requests || [];
-      if (inboxRequests.length > 0 && window.currentUserRole === "admin") {
-        hasRegistryNotification = true;
-      } else {
-        hasRegistryNotification = false;
-      }
       updateViewerNotificationIcons();
       const badge = document.getElementById("inboxBadge");
       const countText = document.getElementById("inboxCountText");
