@@ -1955,6 +1955,7 @@
         window.currentCustomId = cleanId;
         window.currentUserRole = role;
 
+        portalUserStateLoaded = false;
         try {
           const snap = await getDoc(doc(db, "portal_users", user.uid));
           if (snap.exists()) {
@@ -1995,6 +1996,8 @@
               limeName: cleanId
             });
           }
+          // クラウド設定の読み込み・初期作成が完了してから公開アプリを自動追加する。
+          portalUserStateLoaded = true;
         } catch (err) {
           console.error("ユーザーデータ読み込みエラー:", err);
         }
@@ -2010,6 +2013,7 @@
           window.updateAuthUI(true, cleanId, window.currentUserRole);
         }
       } else {
+        portalUserStateLoaded = false;
         window.currentUserUid = null;
         window.currentCustomId = null;
         window.currentUserRole = "user";
@@ -2108,6 +2112,7 @@
 
     let dynamicApps = [];
     let hiddenDynamicAppIds = [];
+    let portalUserStateLoaded = false;
     let inboxRequests = [];
     let portalLayout = loadInitialLayout();
     let layoutUpdatedAt = Number(localStorage.getItem(STORAGE_KEY_LAYOUT_UPDATED_AT) || 0);
@@ -2257,6 +2262,8 @@
     }
 
     function addNewPublishedAppsToHome() {
+      // クラウドのユーザー設定（削除済みアプリ一覧）を読み込むまでは自動追加しない。
+      if (!portalUserStateLoaded || !window.currentUserUid) return false;
       let changed = false;
       dynamicApps.forEach((app) => {
         if (!portalLayout.includes(app.id) && !hiddenDynamicAppIds.includes(app.id)) {
