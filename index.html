@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.0.2</title>
+  <title>Portal App v1.0.3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -242,6 +242,7 @@
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <div id="viewerNotificationIcons" class="flex items-center gap-1.5"></div>
         <button
           id="viewerEditAppBtn"
           type="button"
@@ -1410,6 +1411,13 @@
           requests.forEach((r) => {
             if (!knownPendingIds.has(r.id)) {
               knownPendingIds.add(r.id);
+              hasRegistryNotification = true;
+              updateViewerNotificationIcons();
+              showPortalNotificationDialog("アプリ登録", "新しい追加リクエスト", `「${r.name}」(@${r.requesterId || "user"}) の承認待ちリクエストが届きました。`, () => {
+                if (window.openRegistryApp && window.switchRegistryTab) {
+                  window.openRegistryApp(); window.switchRegistryTab("inbox");
+                }
+              });
               if (window.triggerBrowserNotification) {
                 window.triggerBrowserNotification(
                   "アプリ登録：新しい追加リクエスト",
@@ -1480,6 +1488,13 @@
 
             if (currentUnread > prevUnread && !isViewingNow && window.triggerBrowserNotification) {
               const info = window.getChatDisplayInfo ? window.getChatDisplayInfo(c) : { name: "LIME", avatarUrl: "" };
+              hasLimeNotification = true;
+              updateViewerNotificationIcons();
+              showPortalNotificationDialog("LIME", `${info.name}からメッセージ`, c.lastMessage || "新しいメッセージが届きました", () => {
+                if (window.openLimeApp && window.switchLimeTab && window.openLimeChatRoom) {
+                  window.openLimeApp(); window.switchLimeTab("chat"); window.openLimeChatRoom(c.id);
+                }
+              });
               window.triggerBrowserNotification(
                 `LIME：${info.name}`,
                 {
@@ -2566,6 +2581,65 @@
       }
     }
 
+    // ビューア上部の通知アイコンと、アプリ内通知ダイアログ
+    let portalNotificationTimer = null;
+    let portalNotificationDialog = null;
+    let hasLimeNotification = false;
+    let hasRegistryNotification = false;
+
+    function updateViewerNotificationIcons() {
+      const host = document.getElementById("viewerNotificationIcons");
+      if (!host) return;
+      host.innerHTML = "";
+      const addIcon = (id, label, iconHtml, action) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.title = label;
+        btn.setAttribute("aria-label", label);
+        btn.className = "w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-lg";
+        btn.innerHTML = iconHtml;
+        btn.addEventListener("click", action);
+        host.appendChild(btn);
+      };
+      if (hasLimeNotification) {
+        addIcon("lime", "LIMEの通知を開く", LIME_BUBBLE_SVG,
+          () => { if (window.openLimeApp) window.openLimeApp(); });
+      }
+      if (hasRegistryNotification && window.currentUserRole === "admin") {
+        addIcon("registry", "アプリ登録の通知を開く", "📲",
+          () => { openRegistryApp(); switchRegistryTab("inbox"); });
+      }
+    }
+
+    function showPortalNotificationDialog(source, title, body, onClick) {
+      if (!portalNotificationDialog) {
+        portalNotificationDialog = document.createElement("div");
+        portalNotificationDialog.id = "portalNotificationDialog";
+        portalNotificationDialog.className = "fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[min(92vw,390px)] bg-slate-900/95 border border-slate-600 rounded-2xl shadow-2xl p-4 text-white backdrop-blur-xl cursor-pointer";
+        portalNotificationDialog.innerHTML = '<div class="flex items-start gap-3"><div id="portalNotifIcon" class="w-10 h-10 rounded-xl bg-slate-800 flex items-center justify-center text-xl shrink-0"></div><div class="min-w-0 flex-1"><p id="portalNotifSource" class="text-[11px] text-slate-400 font-semibold"></p><p id="portalNotifTitle" class="text-sm font-bold mt-0.5"></p><p id="portalNotifBody" class="text-xs text-slate-300 mt-1 leading-relaxed break-words"></p><p class="text-[10px] text-blue-300 mt-2">タップして開く</p></div><button id="portalNotifClose" type="button" class="text-slate-400 text-lg leading-none">×</button></div>';
+        document.body.appendChild(portalNotificationDialog);
+      }
+      const icon = portalNotificationDialog.querySelector("#portalNotifIcon");
+      const sourceEl = portalNotificationDialog.querySelector("#portalNotifSource");
+      const titleEl = portalNotificationDialog.querySelector("#portalNotifTitle");
+      const bodyEl = portalNotificationDialog.querySelector("#portalNotifBody");
+      icon.textContent = source === "LIME" ? "💬" : "📲";
+      sourceEl.textContent = source;
+      titleEl.textContent = title;
+      bodyEl.textContent = body;
+      portalNotificationDialog.onclick = () => { if (typeof onClick === "function") onClick(); portalNotificationDialog?.remove(); portalNotificationDialog = null; };
+      portalNotificationDialog.querySelector("#portalNotifClose").onclick = (event) => {
+        event.stopPropagation();
+        portalNotificationDialog?.remove();
+        portalNotificationDialog = null;
+      };
+      clearTimeout(portalNotificationTimer);
+      portalNotificationTimer = setTimeout(() => {
+        portalNotificationDialog?.remove();
+        portalNotificationDialog = null;
+      }, 7000);
+    }
+
     function openExternalApp(app) {
       currentViewerAppId = app.id;
       const viewer = document.getElementById("appViewer");
@@ -2854,6 +2928,12 @@
 
     window.onInboxRequestsUpdated = function (requests) {
       inboxRequests = requests || [];
+      if (inboxRequests.length > 0 && window.currentUserRole === "admin") {
+        hasRegistryNotification = true;
+      } else {
+        hasRegistryNotification = false;
+      }
+      updateViewerNotificationIcons();
       const badge = document.getElementById("inboxBadge");
       const countText = document.getElementById("inboxCountText");
       const listEl = document.getElementById("inboxList");
@@ -3402,6 +3482,8 @@
     window.onLimeChatsUpdated = function (chats) {
       limeChats = chats || [];
       recalcTotalLimeUnread();
+      hasLimeNotification = limeTotalUnread > 0;
+      updateViewerNotificationIcons();
       renderLimeHomeFriends();
       renderLimeChatList();
 
