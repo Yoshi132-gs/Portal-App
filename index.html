@@ -1798,6 +1798,7 @@
         };
         if (state.layout !== undefined) payload.layout = state.layout;
         if (state.wallpaper !== undefined) payload.wallpaper = state.wallpaper;
+        if (state.hiddenDynamicAppIds !== undefined) payload.hiddenDynamicAppIds = state.hiddenDynamicAppIds;
         if (state.avatarDataUrl !== undefined) payload.avatarDataUrl = state.avatarDataUrl;
         if (state.limeName !== undefined) payload.limeName = state.limeName;
 
@@ -1981,6 +1982,7 @@
               role: window.currentUserRole,
               layout: initialState.layout,
               wallpaper: initialState.wallpaper,
+              hiddenDynamicAppIds: initialState.hiddenDynamicAppIds || [],
               avatarDataUrl: "",
               limeName: cleanId,
               updatedAt: new Date().toISOString()
@@ -2033,7 +2035,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = "v1.0.5";
+    const APP_VERSION = "v1.0.6";
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -2103,6 +2105,7 @@
     const STORAGE_KEY_WALLPAPER = "portal_app_wallpaper_v1";
 
     let dynamicApps = [];
+    let hiddenDynamicAppIds = [];
     let inboxRequests = [];
     let portalLayout = loadInitialLayout();
     let wallpaperDataUrl = localStorage.getItem(STORAGE_KEY_WALLPAPER) || null;
@@ -2250,6 +2253,21 @@
       return sanitizeLayout(["grade", "study-island", "lime", "app-registry", "app-store"]);
     }
 
+    function addNewPublishedAppsToHome() {
+      let changed = false;
+      dynamicApps.forEach((app) => {
+        if (!portalLayout.includes(app.id) && !hiddenDynamicAppIds.includes(app.id)) {
+          const emptyIdx = portalLayout.indexOf(null);
+          if (emptyIdx !== -1) {
+            portalLayout[emptyIdx] = app.id;
+            changed = true;
+          }
+        }
+      });
+      if (changed) persistPortalState(true);
+      return changed;
+    }
+
     function persistPortalState(syncCloud = true) {
       try {
         localStorage.setItem(STORAGE_KEY_LAYOUT, JSON.stringify(portalLayout));
@@ -2272,12 +2290,16 @@
     window.getCurrentPortalState = function () {
       return {
         layout: portalLayout,
-        wallpaper: wallpaperDataUrl
+        wallpaper: wallpaperDataUrl,
+        hiddenDynamicAppIds: hiddenDynamicAppIds
       };
     };
 
     window.applyCloudState = function (data) {
       if (!data) return;
+      if (Array.isArray(data.hiddenDynamicAppIds)) {
+        hiddenDynamicAppIds = data.hiddenDynamicAppIds.filter((id) => typeof id === "string");
+      }
       if (Array.isArray(data.layout)) {
         portalLayout = sanitizeLayout(data.layout);
         try {
@@ -2295,6 +2317,7 @@
         } catch (e) {}
         applyWallpaperVisual();
       }
+      addNewPublishedAppsToHome();
       renderAppGrid();
       refreshUserAvatarUI();
     };
@@ -2302,6 +2325,7 @@
     window.onDynamicAppsUpdated = function (apps) {
       dynamicApps = apps || [];
       portalLayout = sanitizeLayout(portalLayout);
+      addNewPublishedAppsToHome();
       renderAppGrid();
       renderPublishedAppsLists();
       renderStoreAppsList();
@@ -3065,6 +3089,7 @@
     function toggleStoreApp(appId) {
       if (portalLayout.includes(appId)) {
         portalLayout = portalLayout.map(id => id === appId ? null : id);
+        if (!hiddenDynamicAppIds.includes(appId)) hiddenDynamicAppIds.push(appId);
         persistPortalState(true); renderAppGrid(); renderStoreAppsList();
         showToast("ホーム画面から削除しました"); return;
       }
@@ -3072,6 +3097,7 @@
       const idx = portalLayout.indexOf(null);
       if (idx < 0) { showToast("ホーム画面に空きがありません"); return; }
       portalLayout[idx] = appId;
+      hiddenDynamicAppIds = hiddenDynamicAppIds.filter((id) => id !== appId);
       persistPortalState(true); renderAppGrid(); renderStoreAppsList();
       showToast("ホーム画面に追加しました");
     }
