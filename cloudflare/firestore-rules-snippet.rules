@@ -1,0 +1,49 @@
+// Add this match block inside your existing
+// match /databases/{database}/documents { ... }
+// Keep your existing isSignedIn() and isAdmin() helper functions.
+
+match /portal_music_tracks/{trackId} {
+  allow read: if isSignedIn();
+
+  allow create: if isSignedIn()
+    && request.resource.data.ownerUid == request.auth.uid
+    && request.resource.data.keys().hasOnly([
+      "title",
+      "artist",
+      "album",
+      "storageKey",
+      "contentType",
+      "size",
+      "durationSeconds",
+      "coverDataUrl",
+      "ownerUid",
+      "ownerName",
+      "createdAt"
+    ])
+    && request.resource.data.title is string
+    && request.resource.data.title.size() > 0
+    && request.resource.data.title.size() <= 120
+    && request.resource.data.artist is string
+    && request.resource.data.artist.size() > 0
+    && request.resource.data.artist.size() <= 120
+    && request.resource.data.album is string
+    && request.resource.data.album.size() <= 120
+    && request.resource.data.storageKey is string
+    && request.resource.data.storageKey.matches('^tracks/' + request.auth.uid + '/[A-Za-z0-9._-]{1,180}$')
+    && request.resource.data.coverDataUrl is string
+    && request.resource.data.coverDataUrl.size() <= 900000
+    && request.resource.data.size is int
+    && request.resource.data.size > 0
+    && request.resource.data.size <= 104857600
+    && request.resource.data.durationSeconds is number
+    && request.resource.data.durationSeconds >= 0
+    && request.resource.data.ownerName is string
+    && request.resource.data.ownerName.size() <= 80
+    && request.resource.data.createdAt is string;
+
+  // Track metadata is immutable after upload. Delete is allowed to the
+  // uploader or an administrator. The Worker independently checks audio ownership.
+  allow update: if false;
+  allow delete: if isSignedIn()
+    && (resource.data.ownerUid == request.auth.uid || isAdmin());
+}
