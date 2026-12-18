@@ -1348,7 +1348,62 @@
     window.currentUserUid = null;
     window.currentCustomId = null;
     window.currentUserRole = "user";
+
     window.currentUserProfile = null;
+
+    // Portal Music iframe用：Firebase IDトークンを親ページから安全に取得する
+    window.getPortalMusicIdToken = async function () {
+      if (!currentUser) throw new Error("NOT_LOGGED_IN");
+      return await currentUser.getIdToken();
+    };
+
+    // Portal Musicの曲情報をFirestoreへ保存する
+    window.createPortalMusicTrack = async function (trackData) {
+      if (!currentUser) throw new Error("NOT_LOGGED_IN");
+      const title = String(trackData?.title || "").trim().slice(0, 120);
+      const artist = String(trackData?.artist || "").trim().slice(0, 120);
+      const storageKey = String(trackData?.storageKey || "");
+      if (!title || !artist || !/^tracks\\/[A-Za-z0-9_-]{1,128}\\/[A-Za-z0-9._-]{1,180}$/.test(storageKey)) {
+        throw new Error("INVALID_TRACK_DATA");
+      }
+      const payload = {
+        title,
+        artist,
+        album: String(trackData.album || "").trim().slice(0, 120),
+        storageKey,
+        contentType: String(trackData.contentType || "audio/mpeg"),
+        size: Number(trackData.size) || 0,
+        durationSeconds: Math.max(0, Number(trackData.durationSeconds) || 0),
+        coverDataUrl: String(trackData.coverDataUrl || ""),
+        ownerUid: currentUser.uid,
+        ownerName: window.currentUserProfile?.limeName || window.currentCustomId || "ユーザー",
+        createdAt: new Date().toISOString()
+      };
+      const ref = await addDoc(collection(db, "portal_music_tracks"), payload);
+      return { id: ref.id, ...payload };
+    };
+
+    // ログインユーザーが曲一覧を取得する
+    window.listPortalMusicTracks = async function () {
+      if (!currentUser) throw new Error("NOT_LOGGED_IN");
+      const snap = await getDocs(collection(db, "portal_music_tracks"));
+      return snap.docs.map(item => ({ id: item.id, ...item.data() }))
+        .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+    };
+
+    // 投稿者本人または管理者のみ曲情報を削除できる
+    window.deletePortalMusicTrack = async function (trackId) {
+      if (!currentUser) throw new Error("NOT_LOGGED_IN");
+      const ref = doc(db, "portal_music_tracks", String(trackId || ""));
+      const snap = await getDoc(ref);
+      if (!snap.exists()) throw new Error("TRACK_NOT_FOUND");
+      const data = snap.data();
+      if (data.ownerUid !== currentUser.uid && window.currentUserRole !== "admin") {
+        throw new Error("NOT_ALLOWED");
+      }
+      await deleteDoc(ref);
+      return data;
+    };
 
     function normalizeCustomId(raw) {
       return String(raw || "").trim().replace(/^@+/, "");
