@@ -92,7 +92,7 @@
 <script>
 let tracks=[];
 const publicLists=[];
-let current=null,playing=false,position=0,shuffle=false,repeat=0,queue=[],favorites=[],playlists=[{name:"お気に入りの曲",owner:"自分",count:0,cover:"cover",isFavorites:true,default:true}],filter="all",searchFilter="すべて",timer=null;
+let current=null,playing=false,playbackRequestId=0,position=0,shuffle=false,repeat=0,queue=[],favorites=[],playlists=[{name:"お気に入りの曲",owner:"自分",count:0,cover:"cover",isFavorites:true,default:true}],filter="all",searchFilter="すべて",timer=null;
 const audioPlayer=document.createElement('audio');
 audioPlayer.preload='metadata';
 audioPlayer.style.display='none';
@@ -108,7 +108,12 @@ function syncMediaSession(){
  const artist=current.artist||'不明';
  const artwork=current.coverDataUrl?[{src:current.coverDataUrl,sizes:'512x512',type:'image/jpeg'}]:[];
  const state={type:'portal-music-state',title,artist,album:current.album||'Portal Music',artwork,playbackState:audioPlayer.paused?'paused':'playing'};
- try{if(parent!==window)parent.postMessage(state,location.origin)}catch(e){}
+ try{
+  if(parent!==window){
+   parent.postMessage(state,location.origin);
+   return; // Media Sessionは親ページ側だけで管理し、二重登録を防ぐ
+  }
+ }catch(e){}
  if(!('mediaSession' in navigator))return;
  try{
   navigator.mediaSession.metadata=new MediaMetadata({title,artist,album:state.album,artwork});
@@ -202,21 +207,33 @@ async function loadPortalMusicTracks(){
 async function playTrack(id){
  const track=tracks.find(t=>String(t.id)===String(id));
  if(!track)return;
- current=track;position=0;
+ const requestId=++playbackRequestId;
+ current=track;position=0;playing=false;
  if(!queue.length)queue=tracks.map(t=>t.id);else if(!queue.some(x=>String(x)===String(id)))queue.push(id);
  updatePlayer();renderQueue();
  try{
   if(!isLogged()||typeof parent.getPortalMusicIdToken!=='function')throw new Error('ログイン状態を確認できません');
   const token=await parent.getPortalMusicIdToken();
+  if(requestId!==playbackRequestId)return;
   const response=await fetch(PORTAL_MUSIC_API+'/api/download-url',{
    method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
    body:JSON.stringify({key:track.storageKey})
   });
   const data=await response.json().catch(()=>({}));
+  if(requestId!==playbackRequestId)return;
   if(!response.ok||!data.downloadUrl)throw new Error(data.error||'音声URLを取得できませんでした');
-  audioPlayer.pause();audioPlayer.src=data.downloadUrl;audioPlayer.load();
-  await audioPlayer.play();playing=true;updatePlayer();
+  if(!audioPlayer.paused)audioPlayer.pause();
+  audioPlayer.src=data.downloadUrl;
+  audioPlayer.load();
+  if(requestId!==playbackRequestId)return;
+  await audioPlayer.play();
+  if(requestId!==playbackRequestId)return;
+  playing=true;updatePlayer();
  }catch(error){
+  if(requestId!==playbackRequestId)return;
+  if(error?.name==='AbortError'){
+   playing=!audioPlayer.paused;updatePlayer();return;
+  }
   playing=false;updatePlayer();
   modal('再生できません',String(error.message||error),closeModal,'閉じる');
  }
@@ -224,8 +241,12 @@ async function playTrack(id){
 function addQueue(id){if(!requireLogin('キューへの追加'))return;if(!queue.some(x=>String(x)===String(id)))queue.push(id);renderQueue()}
 function togglePlay(){
  if(!current){if(tracks.length)playTrack(tracks[0].id);return}
- if(audioPlayer.paused){audioPlayer.play().catch(e=>modal('再生できません',String(e.message||e),closeModal,'閉じる'))}
- else audioPlayer.pause();
+ if(audioPlayer.paused){
+  audioPlayer.play().then(()=>{playing=true;updatePlayer()}).catch(e=>{
+   if(e?.name==='AbortError')return;
+   playing=false;updatePlayer();modal('再生できません',String(e.message||e),closeModal,'閉じる');
+  });
+ }else audioPlayer.pause();
 }
 function updatePlayButtons(){
  document.getElementById('miniPlay').textContent=playing?'Ⅱ':'▶';
