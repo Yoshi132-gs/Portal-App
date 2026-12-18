@@ -83,7 +83,7 @@
   <p class="text-xs text-slate-400 mb-4">音声ファイルをDBByteに保存し、曲情報を登録します。最大100MB。</p>
   <label class="block text-xs text-slate-300 mb-2">音声ファイル（必須）</label>
   <input id="uploadAudioFile" type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,audio/*" class="mb-4">
-  <label class="block text-xs text-slate-300 mb-2">曲名（必須）</label><input id="uploadTitle" maxlength="120" placeholder="曲名" class="mb-3">
+  <label class="block text-xs text-slate-300 mb-2">ジャケット画像（任意・512×512に調整）</label><input id="uploadCoverFile" type="file" accept="image/*" class="mb-4"><label class="block text-xs text-slate-300 mb-2">曲名（必須）</label><input id="uploadTitle" maxlength="120" placeholder="曲名" class="mb-3">
   <label class="block text-xs text-slate-300 mb-2">アーティスト名（必須）</label><input id="uploadArtist" maxlength="120" placeholder="アーティスト名" class="mb-3">
   <label class="block text-xs text-slate-300 mb-2">アルバム名（任意）</label><input id="uploadAlbum" maxlength="120" placeholder="アルバム名" class="mb-4">
   <div id="uploadStatus" class="text-xs text-slate-400 mb-3" role="status" aria-live="polite">登録する音声ファイルを選択してください。</div>
@@ -122,7 +122,7 @@ async function editTrack(id){
  if(!requireLogin('曲情報の編集'))return;
  const track=tracks.find(t=>String(t.id)===String(id));
  if(!track||track.ownerUid!==parent.currentUserUid){modal('編集できません','自分がアップロードした曲だけ編集できます。',closeModal,'閉じる');return}
- const body='<label class="block text-xs text-slate-300 mb-2">曲名</label><input id="editTrackTitle" maxlength="120" value="'+escapeHtml(track.title||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アーティスト名</label><input id="editTrackArtist" maxlength="120" value="'+escapeHtml(track.artist||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アルバム名</label><input id="editTrackAlbum" maxlength="120" value="'+escapeHtml(track.album||'')+'">';
+ const body='<label class="block text-xs text-slate-300 mb-2">ジャケット画像（任意・512×512に調整）</label><input id="editTrackCover" type="file" accept="image/*" class="mb-3"><label class="block text-xs text-slate-300 mb-2">曲名</label><input id="editTrackTitle" maxlength="120" value="'+escapeHtml(track.title||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アーティスト名</label><input id="editTrackArtist" maxlength="120" value="'+escapeHtml(track.artist||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アルバム名</label><input id="editTrackAlbum" maxlength="120" value="'+escapeHtml(track.album||'')+'">';
  modal('曲情報を編集',body,async()=>{
   const title=document.getElementById('editTrackTitle').value.trim();
   const artist=document.getElementById('editTrackArtist').value.trim();
@@ -130,7 +130,7 @@ async function editTrack(id){
   if(!title||!artist){modal('入力を確認してください','曲名とアーティスト名は必須です。',()=>editTrack(id),'戻る');return}
   const ok=document.getElementById('modalOk');ok.disabled=true;ok.textContent='保存中…';
   try{
-   const updated=await parent.updatePortalMusicTrack(id,{title,artist,album});
+   const coverDataUrl=coverFile?await resizeCoverImage(coverFile):undefined;\n   const updated=await parent.updatePortalMusicTrack(id,{title,artist,album,...(coverDataUrl?{coverDataUrl}:{})});
    tracks=tracks.map(t=>String(t.id)===String(id)?{...t,...updated}:t);
    if(current&&String(current.id)===String(id)){current={...current,...updated};updatePlayer()}
    closeModal();render();renderSearch();renderLibrary();
@@ -260,7 +260,7 @@ function createPlaylist(){if(!requireLogin('プレイリスト作成'))return;mo
 function openPublicList(name){modal(name,'<div class="text-sm text-slate-400">公開プレイリスト</div><div class="mt-4 flex gap-2"><button class="pill selected" onclick="closeModal()">再生</button><button class="pill" onclick="savePublicList()">ライブラリに保存</button></div>',closeModal,'閉じる')}
 function savePublicList(){if(!requireLogin('ライブラリへの保存'))return;closeModal()}
 function modal(title,body,action,label,showCancel=true){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').textContent=label||'OK';document.getElementById('modalOk').onclick=action;document.getElementById('modalCancel').classList.toggle('hidden',!showCancel);document.getElementById('modal').classList.remove('hidden')}
-function closeModal(){document.getElementById('modal').classList.add('hidden')}
+function closeModal(){document.getElementById('modal').classList.add('hidden')}\nasync function deleteTrack(id){if(!requireLogin('曲の削除'))return;const track=tracks.find(t=>String(t.id)===String(id));if(!track||track.ownerUid!==parent.currentUserUid){modal('削除できません','自分がアップロードした曲だけ削除できます。',closeModal,'閉じる');return}modal('曲を削除しますか？','「'+escapeHtml(track.title||'タイトルなし')+'」を曲一覧から削除します。この操作は取り消せません。',async()=>{const ok=document.getElementById('modalOk');ok.disabled=true;ok.textContent='削除中…';try{await parent.deletePortalMusicTrack(id);tracks=tracks.filter(t=>String(t.id)!==String(id));if(current&&String(current.id)===String(id)){audioPlayer.pause();audioPlayer.removeAttribute('src');current=null;playing=false;updatePlayButtons()}queue=queue.filter(x=>String(x)!==String(id));closeModal();render();renderSearch();renderLibrary();renderQueue();modal('削除しました','曲を削除しました。',closeModal,'OK',false)}catch(e){modal('削除に失敗しました',String(e.message||e),closeModal,'OK',false)}},'削除')}
 
 const PORTAL_MUSIC_API = "https://portal-music-api.19f7907.workers.dev";
 function openUploadDialog(){
@@ -274,7 +274,7 @@ function closeUploadDialog(){
  const dialog=document.getElementById('uploadDialog');
  if(dialog) dialog.classList.add('hidden');
 }
-function getUploadMime(file){
+async function resizeCoverImage(file){if(!file||!file.type.startsWith('image/'))throw new Error('画像ファイルを選択してください');const bitmap=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');const scale=Math.max(512/bitmap.width,512/bitmap.height);const w=bitmap.width*scale,h=bitmap.height*scale;ctx.drawImage(bitmap,(512-w)/2,(512-h)/2,w,h);bitmap.close();return canvas.toDataURL('image/jpeg',0.82)}\nasync function extractMp3Cover(file){try{const buffer=await file.slice(0,Math.min(file.size,12*1024*1024)).arrayBuffer();const bytes=new Uint8Array(buffer);if(bytes.length<10||String.fromCharCode(...bytes.slice(0,3))!=='ID3')return '';const version=bytes[3];const size=((bytes[6]&127)<<21)|((bytes[7]&127)<<14)|((bytes[8]&127)<<7)|(bytes[9]&127);let pos=10,end=Math.min(bytes.length,10+size);while(pos+10<=end){const id=String.fromCharCode(...bytes.slice(pos,pos+4));let len=version===4?((bytes[pos+4]&127)<<21)|((bytes[pos+5]&127)<<14)|((bytes[pos+6]&127)<<7)|(bytes[pos+7]&127):((bytes[pos+4]<<24)|(bytes[pos+5]<<16)|(bytes[pos+6]<<8)|bytes[pos+7]);if(!id.trim()||len<=0||pos+10+len>end)break;if(id==='APIC'){let q=pos+10;const enc=bytes[q++];while(q<pos+10+len&&bytes[q]!==0)q++;q++;q++;if(enc===1||enc===2){while(q+1<pos+10+len&&(bytes[q]!==0||bytes[q+1]!==0))q+=2;q+=2}else{while(q<pos+10+len&&bytes[q]!==0)q++;q++}if(q<pos+10+len){const blob=new Blob([bytes.slice(q,pos+10+len)]);const f=new File([blob],'embedded-cover',{type:blob.type||'image/jpeg'});return await resizeCoverImage(f)}}pos+=10+len}return ''}catch(e){console.warn('MP3 embedded artwork extraction failed',e);return ''}}\nfunction getUploadMime(file){
  const ext=(file.name.split('.').pop()||'').toLowerCase();
  const byExt={mp3:'audio/mpeg',m4a:'audio/mp4',mp4:'audio/mp4',aac:'audio/aac',wav:'audio/wav',ogg:'audio/ogg',flac:'audio/flac',opus:'audio/opus'};
  const allowed=['audio/mpeg','audio/mp4','audio/aac','audio/wav','audio/x-wav','audio/ogg','audio/flac','audio/x-flac','audio/opus'];
@@ -287,7 +287,7 @@ async function submitMusicUpload(){
  const file=fileInput.files&&fileInput.files[0];
  const title=document.getElementById('uploadTitle').value.trim();
  const artist=document.getElementById('uploadArtist').value.trim();
- const album=document.getElementById('uploadAlbum').value.trim();
+ const album=document.getElementById('uploadAlbum').value.trim();\n const manualCover=document.getElementById('uploadCoverFile').files[0];
  const status=document.getElementById('uploadStatus');
  const submit=document.getElementById('uploadSubmit');
  if(!file){status.textContent='音声ファイルを選択してください。';return}
