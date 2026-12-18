@@ -138,7 +138,7 @@ async function loadPortalMusicTracks(){
   modal('曲を読み込めません',String(error.message||error),closeModal,'閉じる');
  }
 }
-function playTrack(id){
+async function playTrack(id){
  const track=tracks.find(t=>String(t.id)===String(id));
  if(!track)return;
  current=track;position=0;
