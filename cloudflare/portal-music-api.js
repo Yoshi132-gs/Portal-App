@@ -200,14 +200,18 @@ function safeFilename(name) {
 
 async function handle(request, env) {
   const origin = request.headers.get("Origin") || "";
+  const url = new URL(request.url);
+
+  // Public health check: safe to open directly in a browser.
+  if (request.method === "GET" && url.pathname === "/health") {
+    return Response.json({ ok: true, service: "portal-music-api" }, {
+      headers: { "Cache-Control": "no-store" }
+    });
+  }
+
   if (origin !== SITE_ORIGIN) return json({ error: "ORIGIN_NOT_ALLOWED" }, 403, origin);
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(origin) });
-  }
-
-  const url = new URL(request.url);
-  if (request.method === "GET" && url.pathname === "/health") {
-    return json({ ok: true, service: "portal-music-api" }, 200, origin);
   }
 
   let user;
