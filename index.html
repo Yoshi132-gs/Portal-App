@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.2.4</title>
+  <title>Portal App v1.2.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2119,7 +2119,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = "v1.2.4";
+    const APP_VERSION = "v1.2.5";
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -2820,6 +2820,13 @@
       if (frame) {
         frame.onload = () => {
           if (loader) loader.classList.add("opacity-0");
+          if (app.id === "portal-music") {
+            try {
+              frame.contentWindow.refreshPortalMusicAuthState?.(!!window.currentUserUid);
+            } catch (err) {
+              console.warn("Portal Music auth sync failed:", err);
+            }
+          }
         };
         frame.src = app.url || "about:blank";
       }
@@ -4491,6 +4498,14 @@
       refreshUserAvatarUI();
       renderAppGrid();
       renderPublishedAppsLists();
+      const musicFrame = document.getElementById("appFrame");
+      try {
+        if (musicFrame?.contentWindow && currentViewerAppId === "portal-music") {
+          musicFrame.contentWindow.refreshPortalMusicAuthState?.(!!window.currentUserUid);
+        }
+      } catch (err) {
+        console.warn("Portal Music auth sync failed:", err);
+      }
     };
 
     function triggerAvatarUpload() {
