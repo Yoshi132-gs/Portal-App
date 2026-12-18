@@ -100,20 +100,34 @@ document.body.appendChild(audioPlayer);
 audioPlayer.addEventListener('timeupdate',()=>{position=audioPlayer.currentTime||0;updateProgress()});
 audioPlayer.addEventListener('loadedmetadata',updateProgress);
 audioPlayer.addEventListener('play',()=>{playing=true;updatePlayButtons();syncMediaSession()});
-audioPlayer.addEventListener('pause',()=>{playing=false;updatePlayButtons();if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused'});
+audioPlayer.addEventListener('pause',()=>{playing=false;updatePlayButtons();syncMediaSession()});
 audioPlayer.addEventListener('ended',()=>{if(repeat===2){audioPlayer.currentTime=0;audioPlayer.play().catch(()=>{})}else nextTrack()});
 function syncMediaSession(){
- if(!('mediaSession' in navigator)||!current)return;
+ if(!current)return;
  const title=current.title||'タイトルなし';
  const artist=current.artist||'不明';
  const artwork=current.coverDataUrl?[{src:current.coverDataUrl,sizes:'512x512',type:'image/jpeg'}]:[];
+ const state={type:'portal-music-state',title,artist,album:current.album||'Portal Music',artwork,playbackState:audioPlayer.paused?'paused':'playing'};
+ try{if(parent!==window)parent.postMessage(state,location.origin)}catch(e){}
+ if(!('mediaSession' in navigator))return;
  try{
-  navigator.mediaSession.metadata=new MediaMetadata({title,artist,album:current.album||'Portal Music',artwork});
-  navigator.mediaSession.playbackState=audioPlayer.paused?'paused':'playing';
+  navigator.mediaSession.metadata=new MediaMetadata({title,artist,album:state.album,artwork});
+  navigator.mediaSession.playbackState=state.playbackState;
   const actions={play:()=>audioPlayer.play().catch(()=>{}),pause:()=>audioPlayer.pause(),previoustrack:()=>previousTrack(),nexttrack:()=>nextTrack(),seekbackward:details=>{audioPlayer.currentTime=Math.max(0,audioPlayer.currentTime-(details.seekOffset||10))},seekforward:details=>{audioPlayer.currentTime=Math.min(audioPlayer.duration||Infinity,audioPlayer.currentTime+(details.seekOffset||10))},seekto:details=>{if(Number.isFinite(audioPlayer.duration)&&Number.isFinite(details.seekTime))audioPlayer.currentTime=details.seekTime}};
   Object.entries(actions).forEach(([action,handler])=>{try{navigator.mediaSession.setActionHandler(action,handler)}catch(e){}});
  }catch(e){console.warn('Media Session update failed:',e)}
 }
+window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==parent||event.data?.type!=='portal-music-action')return;
+ const d=event.data;
+ if(d.action==='play')audioPlayer.play().catch(()=>{});
+ else if(d.action==='pause')audioPlayer.pause();
+ else if(d.action==='next')nextTrack();
+ else if(d.action==='previous')previousTrack();
+ else if(d.action==='seekbackward')audioPlayer.currentTime=Math.max(0,audioPlayer.currentTime-(d.offset||10));
+ else if(d.action==='seekforward')audioPlayer.currentTime=Math.min(audioPlayer.duration||Infinity,audioPlayer.currentTime+(d.offset||10));
+ else if(d.action==='seekto'&&Number.isFinite(d.time)&&Number.isFinite(audioPlayer.duration))audioPlayer.currentTime=d.time;
+});
 
 function isLogged(){try{return !!(window.portalMusicAuthLoggedIn||(parent!==window&&parent.currentUserUid))}catch(e){return !!window.portalMusicAuthLoggedIn}}
 window.refreshPortalMusicAuthState=function(isLoggedIn){
