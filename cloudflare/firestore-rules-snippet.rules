@@ -41,9 +41,24 @@ match /portal_music_tracks/{trackId} {
     && request.resource.data.ownerName.size() <= 80
     && request.resource.data.createdAt is string;
 
-  // Track metadata is immutable after upload. Delete is allowed to the
-  // uploader or an administrator. The Worker independently checks audio ownership.
-  allow update: if false;
+  // Uploader can edit title, artist, album, and cover artwork only.
+  allow update: if isSignedIn()
+    && resource.data.ownerUid == request.auth.uid
+    && request.resource.data.ownerUid == resource.data.ownerUid
+    && request.resource.data.storageKey == resource.data.storageKey
+    && request.resource.data.diff(resource.data).affectedKeys()
+      .hasOnly(["title", "artist", "album", "coverDataUrl", "updatedAt"])
+    && request.resource.data.title is string
+    && request.resource.data.title.size() > 0
+    && request.resource.data.title.size() <= 120
+    && request.resource.data.artist is string
+    && request.resource.data.artist.size() > 0
+    && request.resource.data.artist.size() <= 120
+    && request.resource.data.album is string
+    && request.resource.data.album.size() <= 120
+    && request.resource.data.coverDataUrl is string
+    && request.resource.data.coverDataUrl.size() <= 900000
+    && request.resource.data.updatedAt is string;
   allow delete: if isSignedIn()
     && (resource.data.ownerUid == request.auth.uid || isAdmin());
 }
