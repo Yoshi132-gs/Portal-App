@@ -2082,6 +2082,15 @@
         isBuiltIn: true,
         type: "registry"
       },
+      "portal-music": {
+        id: "portal-music",
+        name: "Portal Music",
+        url: "./portal-music.html",
+        emoji: "♫",
+        gradient: "linear-gradient(135deg, #166534 0%, #052e16 100%)",
+        isBuiltIn: true,
+        type: "external"
+      },
       "lime": {
         id: "lime",
         name: "LIME",
@@ -2258,7 +2267,7 @@
       } catch (e) {
         console.warn("ローカル配置読み込みエラー:", e);
       }
-      return sanitizeLayout(["grade", "study-island", "lime", "app-registry", "app-store"]);
+      return sanitizeLayout(["grade", "study-island", "lime", "portal-music", "app-registry", "app-store"]);
     }
 
     function addNewPublishedAppsToHome() {
