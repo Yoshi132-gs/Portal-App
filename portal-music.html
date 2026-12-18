@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d0b">
+<title>Portal Music</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:#090d0b;color:#f5f7f5;font-family:Inter,"Noto Sans JP",sans-serif}button,input{font:inherit}button{cursor:pointer}.screen{display:none}.screen.active{display:block}.navbtn.active{color:#55e58a}.navbtn{color:#89938d}.cover{background:linear-gradient(145deg,#14532d,#052e16 55%,#111827)}.cover2{background:linear-gradient(145deg,#7c2d12,#431407 55%,#111827)}.cover3{background:linear-gradient(145deg,#312e81,#1e1b4b 55%,#111827)}.cover4{background:linear-gradient(145deg,#831843,#500724 55%,#111827)}.cover5{background:linear-gradient(145deg,#155e75,#083344 55%,#111827)}.track{display:flex;align-items:center;gap:12px;padding:9px 0}.track:active{background:#18221c}.track-cover{width:48px;height:48px;border-radius:7px;display:grid;place-items:center;font-size:20px;flex:none}.pill{border:1px solid #344139;border-radius:999px;padding:7px 13px;font-size:12px;color:#cbd5ce}.pill.selected{background:#55e58a;color:#07110a;border-color:#55e58a}.mini{background:#18231c;border:1px solid #314238}.green{color:#55e58a}.hidden-view{display:none!important}input{background:#1a241e;border:1px solid #344139;border-radius:10px;padding:12px;color:white;width:100%;outline:none}input:focus{border-color:#55e58a}
+</style>
+</head>
+<body class="min-h-screen">
+<div class="max-w-3xl mx-auto min-h-screen relative pb-36">
+<header class="sticky top-0 z-20 bg-[#090d0b]/95 backdrop-blur border-b border-white/5 px-5 py-4 flex items-center justify-between">
+ <div class="flex items-center gap-2"><div class="w-8 h-8 rounded-lg bg-[#55e58a] text-[#07110a] grid place-items-center font-black">P</div><span class="font-extrabold tracking-tight text-lg">Portal Music</span></div>
+ <button id="accountBtn" onclick="accountAction()" class="text-xs rounded-full border border-[#344139] px-3 py-2 text-slate-300">ゲスト</button>
+</header>
+<main class="px-5 pt-5">
+<section id="home" class="screen active">
+ <div class="flex items-center justify-between mb-5"><h1 class="text-2xl font-bold">ホーム</h1><button onclick="show('profile')" class="text-sm text-slate-400">プロフィール</button></div>
+ <h2 class="font-bold mb-3">最近再生した曲</h2><div id="recentTracks" class="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-7"></div>
+ <h2 class="font-bold mb-3">最近追加された曲</h2><div id="newTracks" class="space-y-1 mb-7"></div>
+ <h2 class="font-bold mb-3">お気に入りの曲</h2><div id="favoriteTracks" class="space-y-1 mb-7"></div>
+ <h2 class="font-bold mb-3">自分のプレイリスト</h2><div id="homePlaylists" class="grid grid-cols-2 gap-3 mb-7"></div>
+ <h2 class="font-bold mb-3">みんなの公開プレイリスト</h2><div id="publicPlaylists" class="grid grid-cols-2 gap-3 mb-7"></div>
+ <h2 class="font-bold mb-3">人気の曲</h2><div id="popularTracks" class="space-y-1 mb-7"></div>
+ <h2 class="font-bold mb-3">人気のプレイリスト</h2><div class="grid grid-cols-2 gap-3 mb-7" id="popularPlaylists"></div>
+ <h2 class="font-bold mb-3">Jam</h2><div class="rounded-2xl bg-[#141d17] border border-[#26372c] p-4 flex justify-between items-center"><span class="text-sm text-slate-300">参加中・開催中のJam</span><button onclick="requireLogin('Jam')" class="bg-[#55e58a] text-[#07110a] rounded-full px-4 py-2 text-xs font-bold">Jamを開始</button></div>
+</section>
+<section id="search" class="screen">
+ <h1 class="text-2xl font-bold mb-5">検索</h1><input id="searchInput" placeholder="曲・アーティスト・アルバム・プレイリスト・ユーザー・Jamを検索" oninput="renderSearch()">
+ <div class="flex gap-2 overflow-x-auto py-4" id="searchFilters"></div><div id="searchResults" class="space-y-1"></div>
+</section>
+<section id="library" class="screen">
+ <h1 class="text-2xl font-bold mb-5">マイライブラリ</h1>
+ <div class="flex gap-2 mb-5"><button class="pill selected" onclick="libraryFilter('all',this)">すべて</button><button class="pill" onclick="libraryFilter('playlist',this)">プレイリスト</button><button class="pill" onclick="libraryFilter('favorite',this)">お気に入り</button></div>
+ <div id="libraryContent" class="space-y-2"></div>
+</section>
+<section id="create" class="screen">
+ <h1 class="text-2xl font-bold mb-5">作成</h1>
+ <div class="space-y-3">
+ <button onclick="requireLogin('曲の登録')" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">＋</span><span class="font-semibold">曲を登録</span></button>
+ <button onclick="createPlaylist()" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">▤</span><span class="font-semibold">プレイリストを作成</span></button>
+ <button onclick="requireLogin('Jam')" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">◉</span><span class="font-semibold">Jamを開始</span></button>
+ <button onclick="requireLogin('共同編集プレイリスト')" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">♧</span><span class="font-semibold">共同編集プレイリストを作成</span></button>
+ </div>
+</section>
+<section id="profile" class="screen">
+ <h1 class="text-2xl font-bold mb-5">プロフィール</h1><div class="flex items-center gap-4 mb-6"><div class="w-16 h-16 rounded-full bg-[#26372c] grid place-items-center text-2xl">♫</div><div><div class="font-bold" id="profileName">ゲスト</div><div class="text-xs text-slate-500">Portal-App 共通プロフィール</div></div></div>
+ <div class="grid grid-cols-2 gap-3"><div class="rounded-xl bg-[#141d17] p-4"><div class="text-xs text-slate-400">投稿した曲</div><div class="text-xl font-bold mt-1">0</div></div><div class="rounded-xl bg-[#141d17] p-4"><div class="text-xs text-slate-400">公開プレイリスト</div><div class="text-xl font-bold mt-1">0</div></div></div>
+ <div class="mt-6 font-bold mb-3">公開プレイリスト</div><div id="profilePlaylists" class="space-y-2"></div>
+</section>
+</main>
+<div id="miniPlayer" class="fixed bottom-[70px] left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[720px] mini rounded-xl px-3 py-2 z-30 flex items-center gap-3" onclick="openPlayer()">
+ <div id="miniCover" class="w-10 h-10 rounded-md cover grid place-items-center">♫</div><div class="min-w-0 flex-1"><div id="miniTitle" class="text-xs font-semibold truncate">曲を選択してください</div><div id="miniArtist" class="text-[10px] text-slate-400 truncate">Portal Music</div></div>
+ <button onclick="event.stopPropagation();togglePlay()" id="miniPlay" class="w-9 h-9 rounded-full bg-[#55e58a] text-[#07110a] font-bold">▶</button>
+</div>
+<nav class="fixed bottom-0 left-0 right-0 z-40 bg-[#0d130f]/95 border-t border-white/5 backdrop-blur">
+ <div class="max-w-3xl mx-auto grid grid-cols-4 h-[64px]">
+ <button class="navbtn active flex flex-col items-center justify-center gap-1" onclick="show('home',this)"><span class="text-xl">⌂</span><span class="text-[10px]">ホーム</span></button>
+ <button class="navbtn flex flex-col items-center justify-center gap-1" onclick="show('search',this)"><span class="text-xl">⌕</span><span class="text-[10px]">検索</span></button>
+ <button class="navbtn flex flex-col items-center justify-center gap-1" onclick="show('library',this)"><span class="text-xl">▤</span><span class="text-[10px]">マイライブラリ</span></button>
+ <button class="navbtn flex flex-col items-center justify-center gap-1" onclick="show('create',this)"><span class="text-xl">＋</span><span class="text-[10px]">作成</span></button>
+ </div>
+</nav>
+<div id="playerOverlay" class="hidden fixed inset-0 z-50 bg-[#090d0b] overflow-y-auto">
+ <div class="max-w-xl mx-auto min-h-full px-6 pt-5 pb-10 flex flex-col">
+ <div class="flex justify-between items-center"><button onclick="closePlayer()" class="text-slate-400 text-2xl">⌄</button><span class="text-xs text-slate-400">再生中</span><button onclick="showQueue()" class="text-slate-300 text-xl">☷</button></div>
+ <div id="playerCover" class="cover aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl shadow-2xl grid place-items-center text-7xl">♫</div>
+ <div class="flex items-center justify-between mt-8"><div><div id="playerTitle" class="text-xl font-bold">曲を選択してください</div><div id="playerArtist" class="text-sm text-slate-400 mt-1">—</div></div><button onclick="toggleFavorite()" id="favBtn" class="text-2xl">♡</button></div>
+ <input id="seek" type="range" min="0" max="100" value="0" class="mt-7 accent-[#55e58a]" oninput="seekTo(this.value)">
+ <div class="flex justify-between text-[10px] text-slate-500"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+ <div class="flex justify-center items-center gap-8 mt-7"><button onclick="toggleShuffle()" id="shuffleBtn" class="text-slate-500 text-xl">⤨</button><button onclick="previousTrack()" class="text-2xl">|◀</button><button onclick="togglePlay()" id="bigPlay" class="w-16 h-16 rounded-full bg-[#55e58a] text-[#07110a] text-2xl">▶</button><button onclick="nextTrack()" class="text-2xl">▶|</button><button onclick="cycleRepeat()" id="repeatBtn" class="text-slate-500 text-xl">↻</button></div>
+ <div class="mt-8 rounded-xl bg-[#141d17] p-4"><div class="flex justify-between items-center mb-3"><span class="font-semibold text-sm">次に再生</span><button onclick="clearQueue()" class="text-xs text-slate-400">クリア</button></div><div id="queueList" class="space-y-2"></div></div>
+ </div>
+</div>
+<div id="modal" class="hidden fixed inset-0 z-[60] bg-black/70 p-5 flex items-center justify-center"><div class="bg-[#141d17] border border-[#344139] rounded-2xl p-5 w-full max-w-sm"><div id="modalTitle" class="font-bold mb-4"></div><div id="modalBody"></div><div class="flex justify-end gap-2 mt-5"><button onclick="closeModal()" class="pill">キャンセル</button><button id="modalOk" class="pill selected">作成</button></div></div></div>
+<script>
+const tracks=[
+{id:1,title:"Green Light",artist:"Portal Sessions",album:"First Steps",cover:"cover",emoji:"✦"},
+{id:2,title:"Night Drive",artist:"Mira",album:"After Hours",cover:"cover3",emoji:"☾"},
+{id:3,title:"Blue Horizon",artist:"Northbound",album:"Open Sky",cover:"cover5",emoji:"◇"},
+{id:4,title:"Bloom",artist:"Aster",album:"Spring",cover:"cover4",emoji:"✿"},
+{id:5,title:"Low Tide",artist:"Sora",album:"Coastline",cover:"cover2",emoji:"≈"},
+{id:6,title:"Morning Loop",artist:"Portal Sessions",album:"First Steps",cover:"cover",emoji:"☀"}
+];
+const publicLists=[{name:"Focus Mix",owner:"Portal Music",count:18,cover:"cover3"},{name:"Late Night",owner:"Mira",count:12,cover:"cover2"},{name:"Fresh Finds",owner:"Portal Music",count:24,cover:"cover5"},{name:"Calm Days",owner:"Aster",count:15,cover:"cover4"}];
+let current=null,playing=false,position=0,shuffle=false,repeat=0,queue=[],favorites=[],playlists=[],filter="all",searchFilter="すべて",timer=null;
+function isLogged(){try{return !!(parent!==window&&parent.currentUserUid)}catch(e){return false}}
+function show(id,btn){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.navbtn').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');else{const ix=['home','search','library','create'].indexOf(id);document.querySelectorAll('.navbtn')[ix]?.classList.add('active')}if(id==='library')renderLibrary()}
+function requireLogin(action){if(!isLogged()){modal('ログインが必要です','Portal-Appにログインすると利用できます。',()=>{closeModal();try{parent.openAuthModal()}catch(e){}} ,'ログイン');return false}return true}
+function accountAction(){if(isLogged()){try{parent.openAuthModal()}catch(e){}}else{try{parent.openAuthModal()}catch(e){modal('ログイン','Portal-Appにログインしてください。',closeModal,'OK')}}}
+function cover(c,e){return '<div class="track-cover '+c+'">'+e+'</div>'}
+function trackRow(t){return '<div class="track"><button onclick="playTrack('+t.id+')" class="track-cover '+t.cover+'">'+t.emoji+'</button><button class="min-w-0 flex-1 text-left" onclick="playTrack('+t.id+')"><div class="text-sm font-medium truncate">'+t.title+'</div><div class="text-xs text-slate-500 truncate">'+t.artist+'</div></button><button class="text-slate-500 px-2" onclick="addQueue('+t.id+')">＋</button></div>'}
+function listCard(p){return '<button onclick="openPublicList(\''+p.name+'\')" class="text-left"><div class="aspect-square rounded-xl '+p.cover+' grid place-items-center text-4xl mb-2">♫</div><div class="text-sm font-semibold">'+p.name+'</div><div class="text-xs text-slate-500">'+p.owner+' · '+p.count+'曲</div></button>'}
+function render(){document.getElementById('recentTracks').innerHTML=tracks.slice(0,4).map(t=>'<button onclick="playTrack('+t.id+')" class="text-left"><div class="aspect-square rounded-xl '+t.cover+' grid place-items-center text-4xl mb-2">'+t.emoji+'</div><div class="text-xs font-semibold">'+t.title+'</div><div class="text-[10px] text-slate-500">'+t.artist+'</div></button>').join('');document.getElementById('newTracks').innerHTML=tracks.slice(2).map(trackRow).join('');document.getElementById('favoriteTracks').innerHTML=favorites.length?tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join(''):'<div class="text-xs text-slate-500 py-2">お気に入りはまだありません</div>';document.getElementById('homePlaylists').innerHTML=playlists.length?playlists.map(p=>listCard(p)).join(''):'<div class="text-xs text-slate-500 col-span-2">プレイリストはまだありません</div>';document.getElementById('publicPlaylists').innerHTML=publicLists.slice(0,2).map(listCard).join('');document.getElementById('popularTracks').innerHTML=tracks.slice(0,4).map(trackRow).join('');document.getElementById('popularPlaylists').innerHTML=publicLists.slice(2).map(listCard).join('');document.getElementById('profilePlaylists').innerHTML=playlists.filter(p=>p.public).map(listCard).join('')||'<div class="text-xs text-slate-500">公開プレイリストはありません</div>';document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト';document.getElementById('profileName').textContent=isLogged()?(parent.currentUserProfile?.limeName||parent.currentCustomId||'ユーザー'):'ゲスト';}
+function playTrack(id){current=tracks.find(t=>t.id===id);position=0;playing=true;if(!queue.includes(id))queue.push(id);updatePlayer();startTimer()}
+function addQueue(id){if(!requireLogin('キューへの追加'))return;queue.push(id);renderQueue()}
+function togglePlay(){if(!current){playTrack(1);return}playing=!playing;updatePlayer();if(playing)startTimer();else clearInterval(timer)}
+function startTimer(){clearInterval(timer);timer=setInterval(()=>{if(!playing)return;position++;if(position>=210){if(repeat===2)position=0;else nextTrack()}updateProgress()},1000)}
+function nextTrack(){if(!queue.length){queue=tracks.map(t=>t.id)}let id;if(shuffle)id=queue[Math.floor(Math.random()*queue.length)];else{const i=queue.indexOf(current?.id);id=queue[(i+1)%queue.length]}playTrack(id)}
+function previousTrack(){if(position>3){position=0;updateProgress()}else{const i=queue.indexOf(current?.id);playTrack(queue[(i-1+queue.length)%queue.length]||1)}}
+function updatePlayer(){if(!current)return;['miniTitle','playerTitle'].forEach(id=>document.getElementById(id).textContent=current.title);['miniArtist','playerArtist'].forEach(id=>document.getElementById(id).textContent=current.artist);['miniCover','playerCover'].forEach(id=>{document.getElementById(id).className=(id==='miniCover'?'w-10 h-10 rounded-md ':'aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl ')+current.cover+' grid place-items-center';document.getElementById(id).textContent=current.emoji});document.getElementById('miniPlay').textContent=playing?'Ⅱ':'▶';document.getElementById('bigPlay').textContent=playing?'Ⅱ':'▶';document.getElementById('favBtn').textContent=favorites.includes(current.id)?'♥':'♡';updateProgress();renderQueue()}
+function updateProgress(){document.getElementById('seek').value=position/210*100;document.getElementById('elapsed').textContent=fmt(position);document.getElementById('duration').textContent='3:30'}
+function fmt(n){return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
+function seekTo(v){position=Math.round(v/100*210);updateProgress()}
+function openPlayer(){document.getElementById('playerOverlay').classList.remove('hidden');updatePlayer()}
+function closePlayer(){document.getElementById('playerOverlay').classList.add('hidden')}
+function toggleFavorite(){if(!requireLogin('お気に入り'))return;if(!current)return;favorites=favorites.includes(current.id)?favorites.filter(x=>x!==current.id):[...favorites,current.id];updatePlayer();render()}
+function toggleShuffle(){shuffle=!shuffle;document.getElementById('shuffleBtn').className=shuffle?'green text-xl':'text-slate-500 text-xl'}
+function cycleRepeat(){repeat=(repeat+1)%3;document.getElementById('repeatBtn').textContent=['↻','↻','1'][repeat];document.getElementById('repeatBtn').className=repeat?'green text-xl':'text-slate-500 text-xl'}
+function renderQueue(){document.getElementById('queueList').innerHTML=queue.map((id,i)=>{const t=tracks.find(x=>x.id===id);return '<div class="flex items-center gap-2 text-xs"><span class="text-slate-500">'+(i+1)+'</span><button class="flex-1 text-left" onclick="playTrack('+id+')">'+(t?.title||'曲')+' <span class="text-slate-500">· '+(t?.artist||'')+'</span></button><button onclick="queue.splice('+i+',1);renderQueue()" class="text-slate-500">×</button></div>'}).join('')||'<div class="text-xs text-slate-500">キューは空です</div>'}
+function showQueue(){document.getElementById('queueList').scrollIntoView({behavior:'smooth'})}
+function clearQueue(){queue=[];renderQueue()}
+function renderSearch(){const q=document.getElementById('searchInput').value.toLowerCase();const results=tracks.filter(t=>(t.title+t.artist+t.album).toLowerCase().includes(q));document.getElementById('searchResults').innerHTML=results.map(trackRow).join('')||'<div class="text-sm text-slate-500 py-6">見つかりませんでした</div>'}
+function renderLibrary(){document.getElementById('libraryContent').innerHTML=filter==='favorite'?tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join(''):filter==='playlist'?playlists.map(listCard).join(''):('<div class="flex items-center gap-3 py-2"><div class="w-12 h-12 rounded-lg bg-[#55e58a] text-black grid place-items-center text-xl">♥</div><div><div class="font-semibold text-sm">お気に入りの曲</div><div class="text-xs text-slate-500">'+favorites.length+'曲</div></div></div>')+playlists.map(p=>'<div class="py-2">'+listCard(p)+'</div>').join('')}
+function libraryFilter(f,b){filter=f;document.querySelectorAll('#library .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderLibrary()}
+function createPlaylist(){if(!requireLogin('プレイリスト作成'))return;modal('プレイリストを作成','<input id="newPlaylistName" placeholder="プレイリスト名"><label class="flex items-center gap-2 mt-3 text-xs text-slate-300"><input id="newPlaylistPublic" type="checkbox" style="width:auto">公開する</label>',()=>{const n=document.getElementById('newPlaylistName').value.trim();if(n){playlists.push({name:n,owner:'自分',count:0,cover:'cover',public:document.getElementById('newPlaylistPublic').checked});render();renderLibrary()}closeModal()},'作成')}
+function openPublicList(name){modal(name,'<div class="text-sm text-slate-400">公開プレイリスト</div><div class="mt-4 flex gap-2"><button class="pill selected" onclick="closeModal()">再生</button><button class="pill" onclick="savePublicList()">ライブラリに保存</button></div>',closeModal,'閉じる')}
+function savePublicList(){if(!requireLogin('ライブラリへの保存'))return;closeModal()}
+function modal(title,body,action,label){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').textContent=label||'OK';document.getElementById('modalOk').onclick=action;document.getElementById('modal').classList.remove('hidden')}
+function closeModal(){document.getElementById('modal').classList.add('hidden')}
+render();renderSearch();renderLibrary();setInterval(()=>{document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト'},1500);
+</script>
+</div>
+</body>
+</html>
