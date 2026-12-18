@@ -16,7 +16,7 @@
 const SITE_ORIGIN = "https://yoshi132-gs.github.io";
 const DBBYTE_ENDPOINT = "https://s3.dbbyte.com";
 const DBBYTE_BUCKET = "portal-music";
-const AWS_REGION = "auto";
+const AWS_REGION = "us-east-1";
 const URL_TTL_SECONDS = 900;
 const MAX_OBJECT_BYTES = 100 * 1024 * 1024;
 const ALLOWED_AUDIO = {
