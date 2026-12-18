@@ -99,9 +99,22 @@ audioPlayer.style.display='none';
 document.body.appendChild(audioPlayer);
 audioPlayer.addEventListener('timeupdate',()=>{position=audioPlayer.currentTime||0;updateProgress()});
 audioPlayer.addEventListener('loadedmetadata',updateProgress);
-audioPlayer.addEventListener('play',()=>{playing=true;updatePlayButtons()});
-audioPlayer.addEventListener('pause',()=>{playing=false;updatePlayButtons()});
+audioPlayer.addEventListener('play',()=>{playing=true;updatePlayButtons();syncMediaSession()});
+audioPlayer.addEventListener('pause',()=>{playing=false;updatePlayButtons();if('mediaSession' in navigator)navigator.mediaSession.playbackState='paused'});
 audioPlayer.addEventListener('ended',()=>{if(repeat===2){audioPlayer.currentTime=0;audioPlayer.play().catch(()=>{})}else nextTrack()});
+function syncMediaSession(){
+ if(!('mediaSession' in navigator)||!current)return;
+ const title=current.title||'タイトルなし';
+ const artist=current.artist||'不明';
+ const artwork=current.coverDataUrl?[{src:current.coverDataUrl,sizes:'512x512',type:'image/jpeg'}]:[];
+ try{
+  navigator.mediaSession.metadata=new MediaMetadata({title,artist,album:current.album||'Portal Music',artwork});
+  navigator.mediaSession.playbackState=audioPlayer.paused?'paused':'playing';
+  const actions={play:()=>audioPlayer.play().catch(()=>{}),pause:()=>audioPlayer.pause(),previoustrack:()=>previousTrack(),nexttrack:()=>nextTrack(),seekbackward:details=>{audioPlayer.currentTime=Math.max(0,audioPlayer.currentTime-(details.seekOffset||10))},seekforward:details=>{audioPlayer.currentTime=Math.min(audioPlayer.duration||Infinity,audioPlayer.currentTime+(details.seekOffset||10))},seekto:details=>{if(Number.isFinite(audioPlayer.duration)&&Number.isFinite(details.seekTime))audioPlayer.currentTime=details.seekTime}};
+  Object.entries(actions).forEach(([action,handler])=>{try{navigator.mediaSession.setActionHandler(action,handler)}catch(e){}});
+ }catch(e){console.warn('Media Session update failed:',e)}
+}
+
 function isLogged(){try{return !!(window.portalMusicAuthLoggedIn||(parent!==window&&parent.currentUserUid))}catch(e){return !!window.portalMusicAuthLoggedIn}}
 window.refreshPortalMusicAuthState=function(isLoggedIn){
  const wasLogged=lastLoginState;
@@ -220,6 +233,8 @@ function previousTrack(){
 }
 function updatePlayer(){
  if(!current)return;
+ document.title=(current.title||'タイトルなし')+' - Portal Music';
+ syncMediaSession();
  ['miniTitle','playerTitle'].forEach(id=>document.getElementById(id).textContent=current.title||'タイトルなし');
  ['miniArtist','playerArtist'].forEach(id=>document.getElementById(id).textContent=(current.artist||'不明')+' / @'+(current.ownerName||'不明'));
  ['miniCover','playerCover'].forEach(id=>{document.getElementById(id).className=(id==='miniCover'?'w-10 h-10 rounded-md ':'aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl text-7xl ')+'cover grid place-items-center';document.getElementById(id).innerHTML=id==='playerCover'&&current.coverDataUrl?'<img src="'+current.coverDataUrl+'" class="w-full h-full object-cover rounded-2xl">':'♫'});
