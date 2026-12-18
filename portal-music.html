@@ -30,8 +30,8 @@
  <h2 class="font-bold mb-3">Jam</h2><div class="rounded-2xl bg-[#141d17] border border-[#26372c] p-4 flex justify-between items-center"><span class="text-sm text-slate-300">参加中・開催中のJam</span><button onclick="requireLogin('Jam')" class="bg-[#55e58a] text-[#07110a] rounded-full px-4 py-2 text-xs font-bold">Jamを開始</button></div>
 </section>
 <section id="search" class="screen">
- <h1 class="text-2xl font-bold mb-5">検索</h1><input id="searchInput" placeholder="曲・アーティスト・アルバム・プレイリスト・ユーザー・Jamを検索" oninput="renderSearch()">
- <div class="flex gap-2 overflow-x-auto py-4" id="searchFilters"></div><div id="searchResults" class="space-y-1"></div>
+ <h1 class="text-2xl font-bold mb-5">曲一覧</h1><input id="searchInput" placeholder="曲名・アーティスト名で検索" oninput="renderSearch()">
+ <div id="searchResults" class="space-y-1"></div>
 </section>
 <section id="library" class="screen">
  <h1 class="text-2xl font-bold mb-5">マイライブラリ</h1>
@@ -60,7 +60,7 @@
 <nav class="fixed bottom-0 left-0 right-0 z-40 bg-[#0d130f]/95 border-t border-white/5 backdrop-blur">
  <div class="max-w-3xl mx-auto grid grid-cols-4 h-[64px]">
  <button class="navbtn active flex flex-col items-center justify-center gap-1" onclick="show('home',this)"><span class="text-xl">⌂</span><span class="text-[10px]">ホーム</span></button>
- <button class="navbtn flex flex-col items-center justify-center gap-1" onclick="show('search',this)"><span class="text-xl">⌕</span><span class="text-[10px]">検索</span></button>
+ <button class="navbtn flex flex-col items-center justify-center gap-1" onclick="show('search',this)"><span class="text-xl">⌕</span><span class="text-[10px]">曲一覧</span></button>
  <button class="navbtn flex flex-col items-center justify-center gap-1" onclick="show('library',this)"><span class="text-xl">▤</span><span class="text-[10px]">マイライブラリ</span></button>
  <button class="navbtn flex flex-col items-center justify-center gap-1" onclick="show('create',this)"><span class="text-xl">＋</span><span class="text-[10px]">作成</span></button>
  </div>
@@ -114,7 +114,7 @@ function cycleRepeat(){repeat=(repeat+1)%3;document.getElementById('repeatBtn').
 function renderQueue(){document.getElementById('queueList').innerHTML=queue.map((id,i)=>{const t=tracks.find(x=>x.id===id);return '<div class="flex items-center gap-2 text-xs"><span class="text-slate-500">'+(i+1)+'</span><button class="flex-1 text-left" onclick="playTrack('+id+')">'+(t?.title||'曲')+' <span class="text-slate-500">· '+(t?.artist||'')+'</span></button><button onclick="queue.splice('+i+',1);renderQueue()" class="text-slate-500">×</button></div>'}).join('')||'<div class="text-xs text-slate-500">キューは空です</div>'}
 function showQueue(){document.getElementById('queueList').scrollIntoView({behavior:'smooth'})}
 function clearQueue(){queue=[];renderQueue()}
-function renderSearch(){const q=document.getElementById('searchInput').value.toLowerCase();let rows='';if(searchFilter==='すべて'||searchFilter==='曲')rows+=tracks.filter(t=>(t.title+t.artist).toLowerCase().includes(q)).map(trackRow).join('');if(searchFilter==='すべて'||searchFilter==='アーティスト')rows+=tracks.filter(t=>t.artist.toLowerCase().includes(q)).map(t=>'<div class="py-3 border-b border-white/5 text-sm">♫ '+t.artist+'</div>').join('');if(searchFilter==='すべて'||searchFilter==='アルバム')rows+=tracks.filter(t=>t.album.toLowerCase().includes(q)).map(t=>'<div class="py-3 border-b border-white/5 text-sm">▤ '+t.album+' <span class="text-slate-500">· '+t.artist+'</span></div>').join('');if(searchFilter==='すべて'||searchFilter==='プレイリスト')rows+=publicLists.filter(p=>p.name.toLowerCase().includes(q)).map(p=>'<div class="py-3 border-b border-white/5 text-sm">♫ '+p.name+' <span class="text-slate-500">· '+p.owner+'</span></div>').join('');if(searchFilter==='すべて'||searchFilter==='ユーザー')rows+=['Portal Music','Mira','Northbound','Aster'].filter(x=>x.toLowerCase().includes(q)).map(x=>'<div class="py-3 border-b border-white/5 text-sm">◉ '+x+'</div>').join('');if(searchFilter==='すべて'||searchFilter==='Jam')rows+=('公開中のJam'.toLowerCase().includes(q)||!q?'<div class="py-3 border-b border-white/5 text-sm">◉ 公開中のJam</div>':'');document.getElementById('searchResults').innerHTML=rows||'<div class="text-sm text-slate-500 py-6">見つかりませんでした</div>'}
+function renderSearch(){const q=document.getElementById('searchInput').value.trim().toLowerCase();const results=tracks.filter(t=>(t.title+' '+t.artist+' '+t.album).toLowerCase().includes(q));document.getElementById('searchResults').innerHTML=results.map(trackRow).join('')||'<div class="text-sm text-slate-500 py-6">曲が見つかりませんでした</div>'}
 function setSearchFilter(f,b){searchFilter=f;document.querySelectorAll('#searchFilters .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderSearch()}
 function renderLibrary(){document.getElementById('libraryContent').innerHTML=filter==='favorite'?tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join(''):filter==='playlist'?playlists.map(listCard).join(''):('<div class="flex items-center gap-3 py-2"><div class="w-12 h-12 rounded-lg bg-[#55e58a] text-black grid place-items-center text-xl">♥</div><div><div class="font-semibold text-sm">お気に入りの曲</div><div class="text-xs text-slate-500">'+favorites.length+'曲</div></div></div>')+playlists.map(p=>'<div class="py-2">'+listCard(p)+'</div>').join('')}
 function libraryFilter(f,b){filter=f;document.querySelectorAll('#library .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderLibrary()}
