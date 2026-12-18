@@ -2124,7 +2124,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.3.2';
+    const APP_VERSION = 'v1.3.3';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -2213,6 +2213,39 @@
     let isEditMode = false;
     let draggedSlotIndex = null;
     let currentViewerAppId = null;
+
+    // Portal Music iframeから受け取った再生情報を、親ページ側のMedia Sessionへ反映
+    window.addEventListener("message", (event) => {
+      const frame = document.getElementById("appFrame");
+      const data = event.data;
+      if (event.origin !== location.origin || event.source !== frame?.contentWindow ||
+          currentViewerAppId !== "portal-music" || data?.type !== "portal-music-state") return;
+      if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: data.title || "タイトルなし",
+          artist: data.artist || "不明",
+          album: data.album || "Portal Music",
+          artwork: Array.isArray(data.artwork) ? data.artwork : []
+        });
+        navigator.mediaSession.playbackState = data.playbackState === "playing" ? "playing" : "paused";
+        const send = (action, extra = {}) => frame.contentWindow.postMessage(
+          { type: "portal-music-action", action, ...extra }, location.origin
+        );
+        const handlers = {
+          play: () => send("play"), pause: () => send("pause"),
+          nexttrack: () => send("next"), previoustrack: () => send("previous"),
+          seekbackward: details => send("seekbackward", { offset: details.seekOffset || 10 }),
+          seekforward: details => send("seekforward", { offset: details.seekOffset || 10 }),
+          seekto: details => send("seekto", { time: details.seekTime })
+        };
+        Object.entries(handlers).forEach(([action, handler]) => {
+          try { navigator.mediaSession.setActionHandler(action, handler); } catch (_) {}
+        });
+      } catch (err) {
+        console.warn("Portal Music Media Session sync failed:", err);
+      }
+    });
 
     // アプリ登録フォーム状態
     let selectedReqEmoji = APP_EMOJIS[0];
