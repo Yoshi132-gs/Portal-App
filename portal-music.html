@@ -218,7 +218,7 @@ function updatePlayer(){
  if(!current)return;
  ['miniTitle','playerTitle'].forEach(id=>document.getElementById(id).textContent=current.title||'タイトルなし');
  ['miniArtist','playerArtist'].forEach(id=>document.getElementById(id).textContent=(current.artist||'不明')+' / @'+(current.ownerName||'不明'));
- ['miniCover','playerCover'].forEach(id=>{document.getElementById(id).className=(id==='miniCover'?'w-10 h-10 rounded-md ':'aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl text-7xl ')+'cover grid place-items-center';document.getElementById(id).textContent='♫'});
+ ['miniCover','playerCover'].forEach(id=>{document.getElementById(id).className=(id==='miniCover'?'w-10 h-10 rounded-md ':'aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl text-7xl ')+'cover grid place-items-center';document.getElementById(id).innerHTML=id==='playerCover'&&current.coverDataUrl?'<img src="'+current.coverDataUrl+'" class="w-full h-full object-cover rounded-2xl">':'♫'});
  document.getElementById('favBtn').textContent=favorites.includes(current.id)?'♥':'♡';
  updatePlayButtons();updateProgress();renderQueue();
 }
