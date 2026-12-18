@@ -35,8 +35,7 @@
 </section>
 <section id="library" class="screen">
  <h1 class="text-2xl font-bold mb-5">マイライブラリ</h1>
- <div class="flex gap-2 mb-5"><button class="pill selected" onclick="libraryFilter('all',this)">すべて</button><button class="pill" onclick="libraryFilter('playlist',this)">プレイリスト</button><button class="pill" onclick="libraryFilter('favorite',this)">お気に入り</button></div>
- <div id="libraryContent" class="space-y-2"></div>
+ <div id="libraryContent" class="grid grid-cols-2 gap-4"></div>
 </section>
 <section id="create" class="screen">
  <h1 class="text-2xl font-bold mb-5">作成</h1>
@@ -93,7 +92,7 @@
 <script>
 let tracks=[];
 const publicLists=[];
-let current=null,playing=false,position=0,shuffle=false,repeat=0,queue=[],favorites=[],playlists=[],filter="all",searchFilter="すべて",timer=null;
+let current=null,playing=false,position=0,shuffle=false,repeat=0,queue=[],favorites=[],playlists=[{name:"お気に入りの曲",owner:"自分",count:0,cover:"cover",isFavorites:true,default:true}],filter="all",searchFilter="すべて",timer=null;
 const audioPlayer=document.createElement('audio');
 audioPlayer.preload='metadata';
 audioPlayer.style.display='none';
@@ -120,13 +119,13 @@ function cover(c,e){return '<div class="track-cover '+c+'">'+e+'</div>'}
 function trackRow(t){
  const safeId=encodeURIComponent(String(t.id));
  const own=isLogged()&&t.ownerUid===parent.currentUserUid;
- return `<div class="track"><button onclick="playTrack(decodeURIComponent('${safeId}'))" class="track-cover cover">${t.coverDataUrl?'<img src="'+escapeHtml(t.coverDataUrl)+'" class="w-full h-full object-cover rounded-lg">':'♫'}</button><button class="min-w-0 flex-1 text-left" onclick="playTrack(decodeURIComponent('${safeId}'))"><div class="text-sm font-medium truncate">${escapeHtml(t.title||'タイトルなし')}</div><div class="text-xs text-slate-500 truncate">${escapeHtml(t.artist||'')} / @${escapeHtml(t.ownerName||'不明')}</div></button>${own?'<button class="text-xs text-[#55e58a] px-2" onclick="editTrack(decodeURIComponent(\''+safeId+'\'))">編集</button><button class="text-xs text-red-400 px-2" onclick="deleteTrack(decodeURIComponent(\''+safeId+'\'))">削除</button>':''}<button class="text-slate-500 px-2" onclick="addQueue(decodeURIComponent('${safeId}'))">＋</button></div>`;
+ return `<div class="track"><button onclick="playTrack(decodeURIComponent('${safeId}'))" class="track-cover cover">${t.coverDataUrl?'<img src="'+escapeHtml(t.coverDataUrl)+'" class="w-full h-full object-cover rounded-lg">':'♫'}</button><button class="min-w-0 flex-1 text-left" onclick="playTrack(decodeURIComponent('${safeId}'))"><div class="text-sm font-medium truncate">${escapeHtml(t.title||'タイトルなし')}</div><div class="text-xs text-slate-500 truncate">${escapeHtml(t.artist||'')} / @${escapeHtml(t.ownerName||'不明')}</div></button>${own?'<button class="text-xs text-[#55e58a] px-2" onclick="editTrack(decodeURIComponent(\''+safeId+'\'))">編集</button>':''}<button class="text-slate-500 px-2" onclick="addQueue(decodeURIComponent('${safeId}'))">＋</button></div>`;
 }
 async function editTrack(id){
  if(!requireLogin('曲情報の編集'))return;
  const track=tracks.find(t=>String(t.id)===String(id));
  if(!track||track.ownerUid!==parent.currentUserUid){modal('編集できません','自分がアップロードした曲だけ編集できます。',closeModal,'閉じる');return}
- const body='<label class="block text-xs text-slate-300 mb-2">ジャケット画像（任意・512×512に調整）</label><input id="editTrackCover" type="file" accept="image/*" class="mb-3"><label class="block text-xs text-slate-300 mb-2">曲名</label><input id="editTrackTitle" maxlength="120" value="'+escapeHtml(track.title||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アーティスト名</label><input id="editTrackArtist" maxlength="120" value="'+escapeHtml(track.artist||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アルバム名</label><input id="editTrackAlbum" maxlength="120" value="'+escapeHtml(track.album||'')+'">';
+ const body='<label class="block text-xs text-slate-300 mb-2">ジャケット画像（任意・512×512に調整）</label><input id="editTrackCover" type="file" accept="image/*" class="mb-3"><label class="block text-xs text-slate-300 mb-2">曲名</label><input id="editTrackTitle" maxlength="120" value="'+escapeHtml(track.title||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アーティスト名</label><input id="editTrackArtist" maxlength="120" value="'+escapeHtml(track.artist||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アルバム名</label><input id="editTrackAlbum" maxlength="120" value="'+escapeHtml(track.album||'')+'"><button type="button" class="mt-5 w-full rounded-xl border border-red-500/40 text-red-400 py-3" onclick="deleteTrackFromEditor(\''+encodeURIComponent(String(id))+'\')">曲を削除</button>';
  modal('曲情報を編集',body,async()=>{
   const title=document.getElementById('editTrackTitle').value.trim();
   const artist=document.getElementById('editTrackArtist').value.trim();
@@ -252,8 +251,8 @@ function showQueue(){document.getElementById('queueList').scrollIntoView({behavi
 function clearQueue(){queue=[];renderQueue()}
 function renderSearch(){const q=document.getElementById('searchInput').value.trim().toLowerCase();const results=tracks.filter(t=>(t.title+' '+t.artist+' '+(t.album||'')).toLowerCase().includes(q));document.getElementById('searchResults').innerHTML=results.map(trackRow).join('')||'<div class="text-sm text-slate-500 py-6">'+(tracks.length?'曲が見つかりませんでした':'登録された曲はありません')+'</div>'}
 function setSearchFilter(f,b){searchFilter=f;document.querySelectorAll('#searchFilters .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderSearch()}
-function renderLibrary(){const el=document.getElementById('libraryContent');if(filter==='favorite'){el.innerHTML=tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join('')||'<div class="text-xs text-slate-500">お気に入りはありません</div>'}else if(filter==='playlist'){el.innerHTML=playlists.map(listCard).join('')||'<div class="text-xs text-slate-500">プレイリストはありません</div>'}else{el.innerHTML=tracks.map(trackRow).join('')||'<div class="text-xs text-slate-500">登録された曲はありません</div>'}}
-function libraryFilter(f,b){filter=f;document.querySelectorAll('#library .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderLibrary()}
+function renderLibrary(){const el=document.getElementById('libraryContent');el.className='grid grid-cols-2 gap-4';el.innerHTML=playlists.map((pl,i)=>'<button class="text-left" onclick="openLibraryPlaylist('+i+')"><div class="aspect-square rounded-2xl '+(pl.cover||'cover')+' grid place-items-center text-5xl mb-2">'+(pl.isFavorites?'♥':'♫')+'</div><div class="text-sm font-semibold">'+escapeHtml(pl.name)+'</div><div class="text-xs text-slate-500">'+(pl.isFavorites?favorites.length:pl.count||0)+'曲</div></button>').join('')||'<div class="text-xs text-slate-500">プレイリストはありません</div>'}
+function openLibraryPlaylist(index){const pl=playlists[index];if(!pl)return;const el=document.getElementById('libraryContent');const list=pl.isFavorites?tracks.filter(t=>favorites.some(id=>String(id)===String(t.id))):[];el.className='space-y-3';el.innerHTML='<button class="text-sm text-[#55e58a] mb-2" onclick="renderLibrary()">‹ マイライブラリに戻る</button><h2 class="text-xl font-bold">'+escapeHtml(pl.name)+'</h2>'+(pl.isFavorites?(list.map(trackRow).join('')||'<div class="text-xs text-slate-500 py-4">お気に入りの曲はありません</div>'):'<div class="text-xs text-slate-500 py-4">このプレイリストにはまだ曲がありません</div>')}
 function openJamDialog(){
  if(!requireLogin('Jam')) return;
  modal('Jamを開始','<div class="text-sm text-slate-300 leading-relaxed">Jam機能は現在準備中です。まだルームの作成・参加やリアルタイム再生同期には対応していません。</div>',closeModal,'閉じる');
@@ -265,8 +264,9 @@ function openCollaborativePlaylistDialog(){
 function createPlaylist(){if(!requireLogin('プレイリスト作成'))return;modal('プレイリストを作成','<input id="newPlaylistName" placeholder="プレイリスト名"><label class="flex items-center gap-2 mt-3 text-xs text-slate-300"><input id="newPlaylistPublic" type="checkbox" style="width:auto">公開する</label>',()=>{const n=document.getElementById('newPlaylistName').value.trim();if(n){playlists.push({name:n,owner:'自分',count:0,cover:'cover',public:document.getElementById('newPlaylistPublic').checked});render();renderLibrary()}closeModal()},'作成')}
 function openPublicList(name){modal(name,'<div class="text-sm text-slate-400">公開プレイリスト</div><div class="mt-4 flex gap-2"><button class="pill selected" onclick="closeModal()">再生</button><button class="pill" onclick="savePublicList()">ライブラリに保存</button></div>',closeModal,'閉じる')}
 function savePublicList(){if(!requireLogin('ライブラリへの保存'))return;closeModal()}
-function modal(title,body,action,label,showCancel=true){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').textContent=label||'OK';document.getElementById('modalOk').onclick=action;document.getElementById('modalCancel').classList.toggle('hidden',!showCancel);document.getElementById('modal').classList.remove('hidden')}
+function modal(title,body,action,label,showCancel=true){const ok=document.getElementById('modalOk');ok.disabled=false;ok.textContent=label||'OK';document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').onclick=action;document.getElementById('modalCancel').classList.toggle('hidden',!showCancel);document.getElementById('modal').classList.remove('hidden')}
 function closeModal(){document.getElementById('modal').classList.add('hidden')}
+function deleteTrackFromEditor(encodedId){const id=decodeURIComponent(encodedId);closeModal();deleteTrack(id)}
 async function deleteTrack(id){if(!requireLogin('曲の削除'))return;const track=tracks.find(t=>String(t.id)===String(id));if(!track||track.ownerUid!==parent.currentUserUid){modal('削除できません','自分がアップロードした曲だけ削除できます。',closeModal,'閉じる');return}modal('曲を削除しますか？','「'+escapeHtml(track.title||'タイトルなし')+'」を曲一覧から削除します。この操作は取り消せません。',async()=>{const ok=document.getElementById('modalOk');ok.disabled=true;ok.textContent='削除中…';try{await parent.deletePortalMusicTrack(id);tracks=tracks.filter(t=>String(t.id)!==String(id));if(current&&String(current.id)===String(id)){audioPlayer.pause();audioPlayer.removeAttribute('src');current=null;playing=false;updatePlayButtons()}queue=queue.filter(x=>String(x)!==String(id));closeModal();render();renderSearch();renderLibrary();renderQueue();modal('削除しました','曲を削除しました。',closeModal,'OK',false)}catch(e){modal('削除に失敗しました',String(e.message||e),closeModal,'OK',false)}},'削除')}
 
 const PORTAL_MUSIC_API = "https://portal-music-api.19f7907.workers.dev";
