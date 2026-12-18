@@ -123,7 +123,7 @@ function openPublicList(name){modal(name,'<div class="text-sm text-slate-400">�
 function savePublicList(){if(!requireLogin('ライブラリへの保存'))return;closeModal()}
 function modal(title,body,action,label){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').textContent=label||'OK';document.getElementById('modalOk').onclick=action;document.getElementById('modal').classList.remove('hidden')}
 function closeModal(){document.getElementById('modal').classList.add('hidden')}
-document.getElementById('searchFilters').innerHTML=['すべて','曲','アーティスト','アルバム','プレイリスト','ユーザー','Jam'].map((x,i)=>'<button class="pill '+(i===0?'selected':'')+'" onclick="setSearchFilter(\\''+x+'\\',this)">'+x+'</button>').join('');render();renderSearch();renderLibrary();setInterval(()=>{document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト'},1500);
+render();renderSearch();renderLibrary();setInterval(()=>{document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト'},1500);
 </script>
 </div>
 </body>
