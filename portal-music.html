@@ -103,7 +103,16 @@ audioPlayer.addEventListener('loadedmetadata',updateProgress);
 audioPlayer.addEventListener('play',()=>{playing=true;updatePlayButtons()});
 audioPlayer.addEventListener('pause',()=>{playing=false;updatePlayButtons()});
 audioPlayer.addEventListener('ended',()=>{if(repeat===2){audioPlayer.currentTime=0;audioPlayer.play().catch(()=>{})}else nextTrack()});
-function isLogged(){try{return !!(parent!==window&&parent.currentUserUid)}catch(e){return false}}
+function isLogged(){try{return !!(window.portalMusicAuthLoggedIn||(parent!==window&&parent.currentUserUid))}catch(e){return !!window.portalMusicAuthLoggedIn}}
+window.refreshPortalMusicAuthState=function(isLoggedIn){
+ const wasLogged=lastLoginState;
+ window.portalMusicAuthLoggedIn=!!isLoggedIn;
+ const nowLogged=isLogged();
+ document.getElementById('accountBtn').textContent=nowLogged?'Portal-App連携':'ゲスト';
+ if(nowLogged&&!wasLogged)loadPortalMusicTracks();
+ if(!nowLogged&&wasLogged){tracks=[];render();renderSearch();renderLibrary()}
+ lastLoginState=nowLogged;
+};
 function show(id,btn){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.navbtn').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');else{const ix=['home','search','library','create'].indexOf(id);document.querySelectorAll('.navbtn')[ix]?.classList.add('active')}if(id==='library')renderLibrary()}
 function requireLogin(action){if(!isLogged()){modal('ログインが必要です','Portal-Appにログインすると利用できます。',()=>{closeModal();try{parent.openAuthModal()}catch(e){}} ,'ログイン');return false}return true}
 function accountAction(){if(isLogged()){try{parent.openAuthModal()}catch(e){}}else{try{parent.openAuthModal()}catch(e){modal('ログイン','Portal-Appにログインしてください。',closeModal,'OK')}}}
@@ -320,9 +329,9 @@ async function submitMusicUpload(){
  }
 }
 
-render();renderSearch();renderLibrary();loadPortalMusicTracks();
 let lastLoginState=isLogged();
-setInterval(()=>{document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト';const nowLogged=isLogged();if(nowLogged&&!lastLoginState)loadPortalMusicTracks();if(!nowLogged&&lastLoginState){tracks=[];render();renderSearch();renderLibrary()}lastLoginState=nowLogged},1500);
+render();renderSearch();renderLibrary();loadPortalMusicTracks();
+setInterval(()=>{const nowLogged=isLogged();if(nowLogged!==lastLoginState)window.refreshPortalMusicAuthState(nowLogged);else document.getElementById('accountBtn').textContent=nowLogged?'Portal-App連携':'ゲスト'},1500);
 </script>
 </div>
 </body>
