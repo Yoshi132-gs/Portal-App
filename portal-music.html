@@ -91,45 +91,133 @@
  </div>
 </div>
 <script>
-const tracks=[
-{id:1,title:"Green Light",artist:"Portal Sessions",album:"First Steps",cover:"cover",emoji:"✦"},
-{id:2,title:"Night Drive",artist:"Mira",album:"After Hours",cover:"cover3",emoji:"☾"},
-{id:3,title:"Blue Horizon",artist:"Northbound",album:"Open Sky",cover:"cover5",emoji:"◇"},
-{id:4,title:"Bloom",artist:"Aster",album:"Spring",cover:"cover4",emoji:"✿"},
-{id:5,title:"Low Tide",artist:"Sora",album:"Coastline",cover:"cover2",emoji:"≈"},
-{id:6,title:"Morning Loop",artist:"Portal Sessions",album:"First Steps",cover:"cover",emoji:"☀"}
-];
-const publicLists=[{name:"Focus Mix",owner:"Portal Music",count:18,cover:"cover3"},{name:"Late Night",owner:"Mira",count:12,cover:"cover2"},{name:"Fresh Finds",owner:"Portal Music",count:24,cover:"cover5"},{name:"Calm Days",owner:"Aster",count:15,cover:"cover4"}];
+let tracks=[];
+const publicLists=[];
 let current=null,playing=false,position=0,shuffle=false,repeat=0,queue=[],favorites=[],playlists=[],filter="all",searchFilter="すべて",timer=null;
+const audioPlayer=document.createElement('audio');
+audioPlayer.preload='metadata';
+audioPlayer.style.display='none';
+document.body.appendChild(audioPlayer);
+audioPlayer.addEventListener('timeupdate',()=>{position=audioPlayer.currentTime||0;updateProgress()});
+audioPlayer.addEventListener('loadedmetadata',updateProgress);
+audioPlayer.addEventListener('play',()=>{playing=true;updatePlayButtons()});
+audioPlayer.addEventListener('pause',()=>{playing=false;updatePlayButtons()});
+audioPlayer.addEventListener('ended',()=>{if(repeat===2){audioPlayer.currentTime=0;audioPlayer.play().catch(()=>{})}else nextTrack()});
 function isLogged(){try{return !!(parent!==window&&parent.currentUserUid)}catch(e){return false}}
 function show(id,btn){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.navbtn').forEach(x=>x.classList.remove('active'));if(btn)btn.classList.add('active');else{const ix=['home','search','library','create'].indexOf(id);document.querySelectorAll('.navbtn')[ix]?.classList.add('active')}if(id==='library')renderLibrary()}
 function requireLogin(action){if(!isLogged()){modal('ログインが必要です','Portal-Appにログインすると利用できます。',()=>{closeModal();try{parent.openAuthModal()}catch(e){}} ,'ログイン');return false}return true}
 function accountAction(){if(isLogged()){try{parent.openAuthModal()}catch(e){}}else{try{parent.openAuthModal()}catch(e){modal('ログイン','Portal-Appにログインしてください。',closeModal,'OK')}}}
 function cover(c,e){return '<div class="track-cover '+c+'">'+e+'</div>'}
-function trackRow(t){return '<div class="track"><button onclick="playTrack('+t.id+')" class="track-cover '+t.cover+'">'+t.emoji+'</button><button class="min-w-0 flex-1 text-left" onclick="playTrack('+t.id+')"><div class="text-sm font-medium truncate">'+t.title+'</div><div class="text-xs text-slate-500 truncate">'+t.artist+'</div></button><button class="text-slate-500 px-2" onclick="addQueue('+t.id+')">＋</button></div>'}
+function trackRow(t){const id=String(t.id).replace(/'/g,'');return '<div class="track"><button onclick="playTrack(\''+id+'\')" class="track-cover cover">♫</button><button class="min-w-0 flex-1 text-left" onclick="playTrack(\''+id+'\')"><div class="text-sm font-medium truncate">'+escapeHtml(t.title||'タイトルなし')+'</div><div class="text-xs text-slate-500 truncate">'+escapeHtml(t.artist||'')+'</div></button><button class="text-slate-500 px-2" onclick="addQueue(\''+id+'\')">＋</button></div>'}
 function listCard(p){return '<button onclick="openPublicList(\''+p.name+'\')" class="text-left"><div class="aspect-square rounded-xl '+p.cover+' grid place-items-center text-4xl mb-2">♫</div><div class="text-sm font-semibold">'+p.name+'</div><div class="text-xs text-slate-500">'+p.owner+' · '+p.count+'曲</div></button>'}
-function render(){document.getElementById('recentTracks').innerHTML=tracks.slice(0,4).map(t=>'<button onclick="playTrack('+t.id+')" class="text-left"><div class="aspect-square rounded-xl '+t.cover+' grid place-items-center text-4xl mb-2">'+t.emoji+'</div><div class="text-xs font-semibold">'+t.title+'</div><div class="text-[10px] text-slate-500">'+t.artist+'</div></button>').join('');document.getElementById('newTracks').innerHTML=tracks.slice(2).map(trackRow).join('');document.getElementById('favoriteTracks').innerHTML=favorites.length?tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join(''):'<div class="text-xs text-slate-500 py-2">お気に入りはまだありません</div>';document.getElementById('homePlaylists').innerHTML=playlists.length?playlists.map(p=>listCard(p)).join(''):'<div class="text-xs text-slate-500 col-span-2">プレイリストはまだありません</div>';document.getElementById('publicPlaylists').innerHTML=publicLists.slice(0,2).map(listCard).join('');document.getElementById('popularTracks').innerHTML=tracks.slice(0,4).map(trackRow).join('');document.getElementById('popularPlaylists').innerHTML=publicLists.slice(2).map(listCard).join('');document.getElementById('profilePlaylists').innerHTML=playlists.filter(p=>p.public).map(listCard).join('')||'<div class="text-xs text-slate-500">公開プレイリストはありません</div>';document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト';document.getElementById('profileName').textContent=isLogged()?(parent.currentUserProfile?.limeName||parent.currentCustomId||'ユーザー'):'ゲスト';}
-function playTrack(id){current=tracks.find(t=>t.id===id);position=0;playing=true;if(!queue.includes(id))queue.push(id);updatePlayer();startTimer()}
-function addQueue(id){if(!requireLogin('キューへの追加'))return;queue.push(id);renderQueue()}
-function togglePlay(){if(!current){playTrack(1);return}playing=!playing;updatePlayer();if(playing)startTimer();else clearInterval(timer)}
-function startTimer(){clearInterval(timer);timer=setInterval(()=>{if(!playing)return;position++;if(position>=210){if(repeat===2)position=0;else nextTrack()}updateProgress()},1000)}
-function nextTrack(){if(!queue.length){queue=tracks.map(t=>t.id)}let id;if(shuffle)id=queue[Math.floor(Math.random()*queue.length)];else{const i=queue.indexOf(current?.id);id=queue[(i+1)%queue.length]}playTrack(id)}
-function previousTrack(){if(position>3){position=0;updateProgress()}else{const i=queue.indexOf(current?.id);playTrack(queue[(i-1+queue.length)%queue.length]||1)}}
-function updatePlayer(){if(!current)return;['miniTitle','playerTitle'].forEach(id=>document.getElementById(id).textContent=current.title);['miniArtist','playerArtist'].forEach(id=>document.getElementById(id).textContent=current.artist);['miniCover','playerCover'].forEach(id=>{document.getElementById(id).className=(id==='miniCover'?'w-10 h-10 rounded-md ':'aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl ')+current.cover+' grid place-items-center';document.getElementById(id).textContent=current.emoji});document.getElementById('miniPlay').textContent=playing?'Ⅱ':'▶';document.getElementById('bigPlay').textContent=playing?'Ⅱ':'▶';document.getElementById('favBtn').textContent=favorites.includes(current.id)?'♥':'♡';updateProgress();renderQueue()}
-function updateProgress(){document.getElementById('seek').value=position/210*100;document.getElementById('elapsed').textContent=fmt(position);document.getElementById('duration').textContent='3:30'}
-function fmt(n){return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
-function seekTo(v){position=Math.round(v/100*210);updateProgress()}
+function render(){
+ const empty='<div class="text-xs text-slate-500 py-3">まだ曲が登録されていません</div>';
+ document.getElementById('recentTracks').innerHTML=tracks.slice(0,4).map(t=>'<button onclick="playTrack(\''+t.id+'\')" class="text-left"><div class="aspect-square rounded-xl cover grid place-items-center text-4xl mb-2">♫</div><div class="text-xs font-semibold">'+escapeHtml(t.title||'タイトルなし')+'</div><div class="text-[10px] text-slate-500">'+escapeHtml(t.artist||'')+'</div></button>').join('')||empty;
+ document.getElementById('newTracks').innerHTML=tracks.map(trackRow).join('')||empty;
+ document.getElementById('favoriteTracks').innerHTML=tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join('')||'<div class="text-xs text-slate-500 py-2">お気に入りはまだありません</div>';
+ document.getElementById('homePlaylists').innerHTML=playlists.length?playlists.map(p=>listCard(p)).join(''):'<div class="text-xs text-slate-500 col-span-2">プレイリストはまだありません</div>';
+ document.getElementById('publicPlaylists').innerHTML='<div class="text-xs text-slate-500 col-span-2">公開プレイリストはまだありません</div>';
+ document.getElementById('popularTracks').innerHTML=tracks.slice(0,10).map(trackRow).join('')||empty;
+ document.getElementById('popularPlaylists').innerHTML='<div class="text-xs text-slate-500 col-span-2">プレイリストはまだありません</div>';
+ document.getElementById('profilePlaylists').innerHTML=playlists.filter(p=>p.public).map(listCard).join('')||'<div class="text-xs text-slate-500">公開プレイリストはありません</div>';
+ document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト';
+ document.getElementById('profileName').textContent=isLogged()?(parent.currentUserProfile?.limeName||parent.currentCustomId||'ユーザー'):'ゲスト';
+}
+function escapeHtml(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function loadPortalMusicTracks(){
+ if(!isLogged()||typeof parent.listPortalMusicTracks!=='function'){
+  tracks=[];render();renderSearch();renderLibrary();return;
+ }
+ try{
+  const loaded=await parent.listPortalMusicTracks();
+  tracks=Array.isArray(loaded)?loaded:[];
+  render();renderSearch();renderLibrary();
+ }catch(error){
+  console.error('Portal Music track loading failed:',error);
+  tracks=[];render();renderSearch();renderLibrary();
+  modal('曲を読み込めません',String(error.message||error),closeModal,'閉じる');
+ }
+}
+function playTrack(id){
+ const track=tracks.find(t=>String(t.id)===String(id));
+ if(!track)return;
+ current=track;position=0;
+ if(!queue.some(x=>String(x)===String(id)))queue.push(id);
+ updatePlayer();renderQueue();
+ try{
+  if(!isLogged()||typeof parent.getPortalMusicIdToken!=='function')throw new Error('ログイン状態を確認できません');
+  const token=await parent.getPortalMusicIdToken();
+  const response=await fetch(PORTAL_MUSIC_API+'/api/download-url',{
+   method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({key:track.storageKey})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.downloadUrl)throw new Error(data.error||'音声URLを取得できませんでした');
+  audioPlayer.pause();audioPlayer.src=data.downloadUrl;audioPlayer.load();
+  await audioPlayer.play();playing=true;updatePlayer();
+ }catch(error){
+  playing=false;updatePlayer();
+  modal('再生できません',String(error.message||error),closeModal,'閉じる');
+ }
+}
+function addQueue(id){if(!requireLogin('キューへの追加'))return;if(!queue.some(x=>String(x)===String(id)))queue.push(id);renderQueue()}
+function togglePlay(){
+ if(!current){if(tracks.length)playTrack(tracks[0].id);return}
+ if(audioPlayer.paused){audioPlayer.play().catch(e=>modal('再生できません',String(e.message||e),closeModal,'閉じる'))}
+ else audioPlayer.pause();
+}
+function updatePlayButtons(){
+ document.getElementById('miniPlay').textContent=playing?'Ⅱ':'▶';
+ document.getElementById('bigPlay').textContent=playing?'Ⅱ':'▶';
+}
+function nextTrack(){
+ if(!tracks.length)return;
+ if(!queue.length)queue=tracks.map(t=>t.id);
+ let id;
+ if(shuffle)id=queue[Math.floor(Math.random()*queue.length)];
+ else{const i=queue.findIndex(x=>String(x)===String(current?.id));id=queue[(i+1+queue.length)%queue.length]}
+ playTrack(id);
+}
+function previousTrack(){
+ if(!current||!tracks.length)return;
+ if(audioPlayer.currentTime>3){audioPlayer.currentTime=0;return}
+ const i=tracks.findIndex(t=>String(t.id)===String(current.id));
+ playTrack(tracks[(i-1+tracks.length)%tracks.length].id);
+}
+function updatePlayer(){
+ if(!current)return;
+ ['miniTitle','playerTitle'].forEach(id=>document.getElementById(id).textContent=current.title||'タイトルなし');
+ ['miniArtist','playerArtist'].forEach(id=>document.getElementById(id).textContent=current.artist||'不明');
+ ['miniCover','playerCover'].forEach(id=>{document.getElementById(id).className=(id==='miniCover'?'w-10 h-10 rounded-md ':'aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl ')+'cover grid place-items-center';document.getElementById(id).textContent='♫'});
+ document.getElementById('favBtn').textContent=favorites.includes(current.id)?'♥':'♡';
+ updatePlayButtons();updateProgress();renderQueue();
+}
+function updateProgress(){
+ const duration=Number.isFinite(audioPlayer.duration)?audioPlayer.duration:0;
+ const now=audioPlayer.currentTime||0;
+ document.getElementById('seek').value=duration?now/duration*100:0;
+ document.getElementById('elapsed').textContent=fmt(now);
+ document.getElementById('duration').textContent=fmt(duration);
+}
+function fmt(n){n=Math.max(0,Math.floor(Number(n)||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
+function seekTo(v){if(Number.isFinite(audioPlayer.duration))audioPlayer.currentTime=(Number(v)/100)*audioPlayer.duration}
 function openPlayer(){document.getElementById('playerOverlay').classList.remove('hidden');updatePlayer()}
 function closePlayer(){document.getElementById('playerOverlay').classList.add('hidden')}
 function toggleFavorite(){if(!requireLogin('お気に入り'))return;if(!current)return;favorites=favorites.includes(current.id)?favorites.filter(x=>x!==current.id):[...favorites,current.id];updatePlayer();render()}
 function toggleShuffle(){shuffle=!shuffle;document.getElementById('shuffleBtn').className=shuffle?'green text-xl':'text-slate-500 text-xl'}
 function cycleRepeat(){repeat=(repeat+1)%3;document.getElementById('repeatBtn').textContent=['↻','↻','1'][repeat];document.getElementById('repeatBtn').className=repeat?'green text-xl':'text-slate-500 text-xl'}
-function renderQueue(){document.getElementById('queueList').innerHTML=queue.map((id,i)=>{const t=tracks.find(x=>x.id===id);return '<div class="flex items-center gap-2 text-xs"><span class="text-slate-500">'+(i+1)+'</span><button class="flex-1 text-left" onclick="playTrack('+id+')">'+(t?.title||'曲')+' <span class="text-slate-500">· '+(t?.artist||'')+'</span></button><button onclick="queue.splice('+i+',1);renderQueue()" class="text-slate-500">×</button></div>'}).join('')||'<div class="text-xs text-slate-500">キューは空です</div>'}
+function renderQueue(){
+ document.getElementById('queueList').innerHTML=queue.map((id,i)=>{
+  const t=tracks.find(x=>String(x.id)===String(id));
+  if(!t)return '';
+  return '<div class="flex items-center gap-2 text-xs"><span class="text-slate-500">'+(i+1)+'</span><button class="flex-1 text-left" onclick="playTrack(\''+String(id).replace(/'/g,'')+'\')">'+(t.title||'曲')+' <span class="text-slate-500">· '+(t.artist||'')+'</span></button><button onclick="queue.splice('+i+',1);renderQueue()" class="text-slate-500">×</button></div>'
+ }).join('')||'<div class="text-xs text-slate-500">キューは空です</div>';
+}
 function showQueue(){document.getElementById('queueList').scrollIntoView({behavior:'smooth'})}
 function clearQueue(){queue=[];renderQueue()}
-function renderSearch(){const q=document.getElementById('searchInput').value.trim().toLowerCase();const results=tracks.filter(t=>(t.title+' '+t.artist+' '+t.album).toLowerCase().includes(q));document.getElementById('searchResults').innerHTML=results.map(trackRow).join('')||'<div class="text-sm text-slate-500 py-6">曲が見つかりませんでした</div>'}
+function renderSearch(){const q=document.getElementById('searchInput').value.trim().toLowerCase();const results=tracks.filter(t=>(t.title+' '+t.artist+' '+(t.album||'')).toLowerCase().includes(q));document.getElementById('searchResults').innerHTML=results.map(trackRow).join('')||'<div class="text-sm text-slate-500 py-6">'+(tracks.length?'曲が見つかりませんでした':'登録された曲はありません')+'</div>'}
 function setSearchFilter(f,b){searchFilter=f;document.querySelectorAll('#searchFilters .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderSearch()}
-function renderLibrary(){document.getElementById('libraryContent').innerHTML=filter==='favorite'?tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join(''):filter==='playlist'?playlists.map(listCard).join(''):('<div class="flex items-center gap-3 py-2"><div class="w-12 h-12 rounded-lg bg-[#55e58a] text-black grid place-items-center text-xl">♥</div><div><div class="font-semibold text-sm">お気に入りの曲</div><div class="text-xs text-slate-500">'+favorites.length+'曲</div></div></div>')+playlists.map(p=>'<div class="py-2">'+listCard(p)+'</div>').join('')}
+function renderLibrary(){const el=document.getElementById('libraryContent');if(filter==='favorite'){el.innerHTML=tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join('')||'<div class="text-xs text-slate-500">お気に入りはありません</div>'}else if(filter==='playlist'){el.innerHTML=playlists.map(listCard).join('')||'<div class="text-xs text-slate-500">プレイリストはありません</div>'}else{el.innerHTML=tracks.map(trackRow).join('')||'<div class="text-xs text-slate-500">登録された曲はありません</div>'}}
 function libraryFilter(f,b){filter=f;document.querySelectorAll('#library .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderLibrary()}
 function openJamDialog(){
  if(!requireLogin('Jam')) return;
@@ -197,7 +285,10 @@ async function submitMusicUpload(){
   const saved=await parent.createPortalMusicTrack({
    title,artist,album,storageKey:signData.key,contentType,size:file.size,durationSeconds:0,coverDataUrl:''
   });
-  status.textContent='登録しました！ 曲情報ID: '+saved.id;
+  if(!saved||!saved.id) throw new Error('曲情報の保存結果を確認できませんでした');
+  tracks=[saved,...tracks.filter(t=>String(t.id)!==String(saved.id))];
+  render();renderSearch();renderLibrary();
+  status.textContent='登録しました！ 曲一覧に追加しました。';
   submit.textContent='登録完了';
   setTimeout(()=>closeUploadDialog(),1200);
  }catch(error){
@@ -209,7 +300,9 @@ async function submitMusicUpload(){
  }
 }
 
-render();renderSearch();renderLibrary();setInterval(()=>{document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト'},1500);
+render();renderSearch();renderLibrary();loadPortalMusicTracks();
+let lastLoginState=isLogged();
+setInterval(()=>{document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト';const nowLogged=isLogged();if(nowLogged&&!lastLoginState)loadPortalMusicTracks();if(!nowLogged&&lastLoginState){tracks=[];render();renderSearch();renderLibrary()}lastLoginState=nowLogged},1500);
 </script>
 </div>
 </body>
