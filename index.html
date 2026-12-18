@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.2.2</title>
+  <title>Portal App v1.2.3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1391,6 +1391,30 @@
         .sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
     };
 
+    // 投稿者本人のみ曲のタイトル・アーティスト・アルバムを編集できる
+    window.updatePortalMusicTrack = async function (trackId, updates) {
+      if (!currentUser) throw new Error("NOT_LOGGED_IN");
+      const ref = doc(db, "portal_music_tracks", String(trackId || ""));
+      const snap = await getDoc(ref);
+      if (!snap.exists()) throw new Error("TRACK_NOT_FOUND");
+      const existing = snap.data();
+      if (existing.ownerUid !== currentUser.uid) throw new Error("NOT_ALLOWED");
+
+      const title = String(updates?.title || "").trim().slice(0, 120);
+      const artist = String(updates?.artist || "").trim().slice(0, 120);
+      const album = String(updates?.album || "").trim().slice(0, 120);
+      if (!title || !artist) throw new Error("INVALID_TRACK_METADATA");
+
+      const payload = {
+        title,
+        artist,
+        album,
+        updatedAt: new Date().toISOString()
+      };
+      await updateDoc(ref, payload);
+      return { id: snap.id, ...existing, ...payload };
+    };
+
     // 投稿者本人または管理者のみ曲情報を削除できる
     window.deletePortalMusicTrack = async function (trackId) {
       if (!currentUser) throw new Error("NOT_LOGGED_IN");
@@ -2095,7 +2119,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = "v1.2.2";
+    const APP_VERSION = "v1.2.3";
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
