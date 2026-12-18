@@ -76,7 +76,7 @@
  <div class="mt-8 rounded-xl bg-[#141d17] p-4"><div class="flex justify-between items-center mb-3"><span class="font-semibold text-sm">次に再生</span><button onclick="clearQueue()" class="text-xs text-slate-400">クリア</button></div><div id="queueList" class="space-y-2"></div></div>
  </div>
 </div>
-<div id="modal" class="hidden fixed inset-0 z-[60] bg-black/70 p-5 flex items-center justify-center"><div class="bg-[#141d17] border border-[#344139] rounded-2xl p-5 w-full max-w-sm"><div id="modalTitle" class="font-bold mb-4"></div><div id="modalBody"></div><div class="flex justify-end gap-2 mt-5"><button onclick="closeModal()" class="pill">キャンセル</button><button id="modalOk" class="pill selected">作成</button></div></div></div>
+<div id="modal" class="hidden fixed inset-0 z-[60] bg-black/70 p-5 flex items-center justify-center"><div class="bg-[#141d17] border border-[#344139] rounded-2xl p-5 w-full max-w-sm"><div id="modalTitle" class="font-bold mb-4"></div><div id="modalBody"></div><div class="flex justify-end gap-2 mt-5"><button id="modalCancel" onclick="closeModal()" class="pill">キャンセル</button><button id="modalOk" class="pill selected">作成</button></div></div></div>
 <div id="uploadDialog" class="hidden fixed inset-0 z-[70] bg-black/80 p-5 flex items-center justify-center">
  <div class="bg-[#141d17] border border-[#344139] rounded-2xl p-5 w-full max-w-md max-h-[90vh] overflow-y-auto">
   <div class="flex items-center justify-between mb-4"><h2 class="font-bold text-lg">曲を登録</h2><button type="button" onclick="closeUploadDialog()" class="text-slate-400 text-2xl" aria-label="閉じる">×</button></div>
@@ -134,7 +134,7 @@ async function editTrack(id){
    tracks=tracks.map(t=>String(t.id)===String(id)?{...t,...updated}:t);
    if(current&&String(current.id)===String(id)){current={...current,...updated};updatePlayer()}
    closeModal();render();renderSearch();renderLibrary();
-   modal('保存しました','曲情報を更新しました。',closeModal,'OK');
+   modal('保存しました','曲情報を更新しました。',closeModal,'OK',false);
   }catch(error){console.error('Track update failed:',error);modal('保存に失敗しました',String(error.message||error),closeModal,'閉じる')}
  },'保存');
 }
@@ -259,7 +259,7 @@ function openCollaborativePlaylistDialog(){
 function createPlaylist(){if(!requireLogin('プレイリスト作成'))return;modal('プレイリストを作成','<input id="newPlaylistName" placeholder="プレイリスト名"><label class="flex items-center gap-2 mt-3 text-xs text-slate-300"><input id="newPlaylistPublic" type="checkbox" style="width:auto">公開する</label>',()=>{const n=document.getElementById('newPlaylistName').value.trim();if(n){playlists.push({name:n,owner:'自分',count:0,cover:'cover',public:document.getElementById('newPlaylistPublic').checked});render();renderLibrary()}closeModal()},'作成')}
 function openPublicList(name){modal(name,'<div class="text-sm text-slate-400">公開プレイリスト</div><div class="mt-4 flex gap-2"><button class="pill selected" onclick="closeModal()">再生</button><button class="pill" onclick="savePublicList()">ライブラリに保存</button></div>',closeModal,'閉じる')}
 function savePublicList(){if(!requireLogin('ライブラリへの保存'))return;closeModal()}
-function modal(title,body,action,label){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').textContent=label||'OK';document.getElementById('modalOk').onclick=action;document.getElementById('modal').classList.remove('hidden')}
+function modal(title,body,action,label,showCancel=true){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').textContent=label||'OK';document.getElementById('modalOk').onclick=action;document.getElementById('modalCancel').classList.toggle('hidden',!showCancel);document.getElementById('modal').classList.remove('hidden')}
 function closeModal(){document.getElementById('modal').classList.add('hidden')}
 
 const PORTAL_MUSIC_API = "https://portal-music-api.19f7907.workers.dev";
