@@ -142,7 +142,7 @@ async function playTrack(id){
  const track=tracks.find(t=>String(t.id)===String(id));
  if(!track)return;
  current=track;position=0;
- if(!queue.some(x=>String(x)===String(id)))queue.push(id);
+ if(!queue.length)queue=tracks.map(t=>t.id);else if(!queue.some(x=>String(x)===String(id)))queue.push(id);
  updatePlayer();renderQueue();
  try{
   if(!isLogged()||typeof parent.getPortalMusicIdToken!=='function')throw new Error('ログイン状態を確認できません');
