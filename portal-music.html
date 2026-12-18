@@ -108,7 +108,27 @@ function show(id,btn){document.querySelectorAll('.screen').forEach(x=>x.classLis
 function requireLogin(action){if(!isLogged()){modal('ログインが必要です','Portal-Appにログインすると利用できます。',()=>{closeModal();try{parent.openAuthModal()}catch(e){}} ,'ログイン');return false}return true}
 function accountAction(){if(isLogged()){try{parent.openAuthModal()}catch(e){}}else{try{parent.openAuthModal()}catch(e){modal('ログイン','Portal-Appにログインしてください。',closeModal,'OK')}}}
 function cover(c,e){return '<div class="track-cover '+c+'">'+e+'</div>'}
-function trackRow(t){const id=String(t.id).replace(/'/g,'');return '<div class="track"><button onclick="playTrack(\''+id+'\')" class="track-cover cover">♫</button><button class="min-w-0 flex-1 text-left" onclick="playTrack(\''+id+'\')"><div class="text-sm font-medium truncate">'+escapeHtml(t.title||'タイトルなし')+'</div><div class="text-xs text-slate-500 truncate">'+escapeHtml(t.artist||'')+'</div></button><button class="text-slate-500 px-2" onclick="addQueue(\''+id+'\')">＋</button></div>'}
+function trackRow(t){const id=String(t.id).replace(/'/g,'');const own=isLogged()&&t.ownerUid===parent.currentUserUid;return '<div class="track"><button onclick="playTrack(\\''+id+'\\')" class="track-cover cover">♫</button><button class="min-w-0 flex-1 text-left" onclick="playTrack(\\''+id+'\\')"><div class="text-sm font-medium truncate">'+escapeHtml(t.title||'タイトルなし')+'</div><div class="text-xs text-slate-500 truncate">'+escapeHtml(t.artist||'')+'</div></button>'+(own?'<button class="text-xs text-[#55e58a] px-2" onclick="editTrack(\\''+id+'\\')">編集</button>':'')+'<button class="text-slate-500 px-2" onclick="addQueue(\\''+id+'\\')">＋</button></div>'}
+async function editTrack(id){
+ if(!requireLogin('曲情報の編集'))return;
+ const track=tracks.find(t=>String(t.id)===String(id));
+ if(!track||track.ownerUid!==parent.currentUserUid){modal('編集できません','自分がアップロードした曲だけ編集できます。',closeModal,'閉じる');return}
+ const body='<label class="block text-xs text-slate-300 mb-2">曲名</label><input id="editTrackTitle" maxlength="120" value="'+escapeHtml(track.title||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アーティスト名</label><input id="editTrackArtist" maxlength="120" value="'+escapeHtml(track.artist||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アルバム名</label><input id="editTrackAlbum" maxlength="120" value="'+escapeHtml(track.album||'')+'">';
+ modal('曲情報を編集',body,async()=>{
+  const title=document.getElementById('editTrackTitle').value.trim();
+  const artist=document.getElementById('editTrackArtist').value.trim();
+  const album=document.getElementById('editTrackAlbum').value.trim();
+  if(!title||!artist){modal('入力を確認してください','曲名とアーティスト名は必須です。',()=>editTrack(id),'戻る');return}
+  const ok=document.getElementById('modalOk');ok.disabled=true;ok.textContent='保存中…';
+  try{
+   const updated=await parent.updatePortalMusicTrack(id,{title,artist,album});
+   tracks=tracks.map(t=>String(t.id)===String(id)?{...t,...updated}:t);
+   if(current&&String(current.id)===String(id)){current={...current,...updated};updatePlayer()}
+   closeModal();render();renderSearch();renderLibrary();
+   modal('保存しました','曲情報を更新しました。',closeModal,'OK');
+  }catch(error){console.error('Track update failed:',error);modal('保存に失敗しました',String(error.message||error),closeModal,'閉じる')}
+ },'保存');
+}
 function listCard(p){return '<button onclick="openPublicList(\''+p.name+'\')" class="text-left"><div class="aspect-square rounded-xl '+p.cover+' grid place-items-center text-4xl mb-2">♫</div><div class="text-sm font-semibold">'+p.name+'</div><div class="text-xs text-slate-500">'+p.owner+' · '+p.count+'曲</div></button>'}
 function render(){
  const empty='<div class="text-xs text-slate-500 py-3">まだ曲が登録されていません</div>';
