@@ -127,6 +127,7 @@ async function editTrack(id){
   const title=document.getElementById('editTrackTitle').value.trim();
   const artist=document.getElementById('editTrackArtist').value.trim();
   const album=document.getElementById('editTrackAlbum').value.trim();
+  const coverFile=document.getElementById('editTrackCover').files[0];
   if(!title||!artist){modal('入力を確認してください','曲名とアーティスト名は必須です。',()=>editTrack(id),'戻る');return}
   const ok=document.getElementById('modalOk');ok.disabled=true;ok.textContent='保存中…';
   try{
