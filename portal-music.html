@@ -41,7 +41,7 @@
 <section id="create" class="screen">
  <h1 class="text-2xl font-bold mb-5">作成</h1>
  <div class="space-y-3">
- <button onclick="requireLogin('曲の登録')" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">＋</span><span class="font-semibold">曲を登録</span></button>
+ <button onclick="openUploadDialog()" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">＋</span><span class="font-semibold">曲を登録</span></button>
  <button onclick="createPlaylist()" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">▤</span><span class="font-semibold">プレイリストを作成</span></button>
  <button onclick="requireLogin('Jam')" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">◉</span><span class="font-semibold">Jamを開始</span></button>
  <button onclick="requireLogin('共同編集プレイリスト')" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">♧</span><span class="font-semibold">共同編集プレイリストを作成</span></button>
@@ -77,6 +77,19 @@
  </div>
 </div>
 <div id="modal" class="hidden fixed inset-0 z-[60] bg-black/70 p-5 flex items-center justify-center"><div class="bg-[#141d17] border border-[#344139] rounded-2xl p-5 w-full max-w-sm"><div id="modalTitle" class="font-bold mb-4"></div><div id="modalBody"></div><div class="flex justify-end gap-2 mt-5"><button onclick="closeModal()" class="pill">キャンセル</button><button id="modalOk" class="pill selected">作成</button></div></div></div>
+<div id="uploadDialog" class="hidden fixed inset-0 z-[70] bg-black/80 p-5 flex items-center justify-center">
+ <div class="bg-[#141d17] border border-[#344139] rounded-2xl p-5 w-full max-w-md max-h-[90vh] overflow-y-auto">
+  <div class="flex items-center justify-between mb-4"><h2 class="font-bold text-lg">曲を登録</h2><button type="button" onclick="closeUploadDialog()" class="text-slate-400 text-2xl" aria-label="閉じる">×</button></div>
+  <p class="text-xs text-slate-400 mb-4">音声ファイルをDBByteに保存し、曲情報を登録します。最大100MB。</p>
+  <label class="block text-xs text-slate-300 mb-2">音声ファイル（必須）</label>
+  <input id="uploadAudioFile" type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,audio/*" class="mb-4">
+  <label class="block text-xs text-slate-300 mb-2">曲名（必須）</label><input id="uploadTitle" maxlength="120" placeholder="曲名" class="mb-3">
+  <label class="block text-xs text-slate-300 mb-2">アーティスト名（必須）</label><input id="uploadArtist" maxlength="120" placeholder="アーティスト名" class="mb-3">
+  <label class="block text-xs text-slate-300 mb-2">アルバム名（任意）</label><input id="uploadAlbum" maxlength="120" placeholder="アルバム名" class="mb-4">
+  <div id="uploadStatus" class="text-xs text-slate-400 mb-3" role="status" aria-live="polite">登録する音声ファイルを選択してください。</div>
+  <div class="flex gap-2 justify-end"><button type="button" id="uploadCancel" onclick="closeUploadDialog()" class="pill">キャンセル</button><button type="button" id="uploadSubmit" onclick="submitMusicUpload()" class="pill selected">アップロード</button></div>
+ </div>
+</div>
 <script>
 const tracks=[
 {id:1,title:"Green Light",artist:"Portal Sessions",album:"First Steps",cover:"cover",emoji:"✦"},
@@ -123,6 +136,71 @@ function openPublicList(name){modal(name,'<div class="text-sm text-slate-400">�
 function savePublicList(){if(!requireLogin('ライブラリへの保存'))return;closeModal()}
 function modal(title,body,action,label){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').textContent=label||'OK';document.getElementById('modalOk').onclick=action;document.getElementById('modal').classList.remove('hidden')}
 function closeModal(){document.getElementById('modal').classList.add('hidden')}
+
+const PORTAL_MUSIC_API = "https://portal-music-api.19f7907.workers.dev";
+function openUploadDialog(){
+ if(!requireLogin('曲の登録')) return;
+ const dialog=document.getElementById('uploadDialog');
+ if(!dialog){alert('アップロード画面を読み込めませんでした。ページを再読み込みしてください。');return}
+ document.getElementById('uploadStatus').textContent='登録する音声ファイルを選択してください。';
+ dialog.classList.remove('hidden');
+}
+function closeUploadDialog(){
+ const dialog=document.getElementById('uploadDialog');
+ if(dialog) dialog.classList.add('hidden');
+}
+function getUploadMime(file){
+ const ext=(file.name.split('.').pop()||'').toLowerCase();
+ const byExt={mp3:'audio/mpeg',m4a:'audio/mp4',mp4:'audio/mp4',aac:'audio/aac',wav:'audio/wav',ogg:'audio/ogg',flac:'audio/flac',opus:'audio/opus'};
+ const allowed=['audio/mpeg','audio/mp4','audio/aac','audio/wav','audio/x-wav','audio/ogg','audio/flac','audio/x-flac','audio/opus'];
+ let mime=(file.type||'').toLowerCase();
+ if(!allowed.includes(mime)) mime=byExt[ext]||'';
+ return mime;
+}
+async function submitMusicUpload(){
+ const fileInput=document.getElementById('uploadAudioFile');
+ const file=fileInput.files&&fileInput.files[0];
+ const title=document.getElementById('uploadTitle').value.trim();
+ const artist=document.getElementById('uploadArtist').value.trim();
+ const album=document.getElementById('uploadAlbum').value.trim();
+ const status=document.getElementById('uploadStatus');
+ const submit=document.getElementById('uploadSubmit');
+ if(!file){status.textContent='音声ファイルを選択してください。';return}
+ if(!title||!artist){status.textContent='曲名とアーティスト名を入力してください。';return}
+ if(file.size<=0||file.size>100*1024*1024){status.textContent='ファイルは100MB以下にしてください。';return}
+ const contentType=getUploadMime(file);
+ if(!contentType){status.textContent='対応形式はMP3 / M4A / AAC / WAV / OGG / FLAC / OPUSです。';return}
+ if(!isLogged()||typeof parent.getPortalMusicIdToken!=='function'||typeof parent.createPortalMusicTrack!=='function'){
+  status.textContent='Portal-Appへのログイン状態を確認できません。親ページからログインし直してください。';return;
+ }
+ submit.disabled=true;submit.textContent='準備中…';status.textContent='アップロード先を準備しています…';
+ try{
+  const token=await parent.getPortalMusicIdToken();
+  const signResponse=await fetch(PORTAL_MUSIC_API+'/api/upload-url',{
+   method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
+   body:JSON.stringify({name:file.name,contentType,size:file.size})
+  });
+  const signData=await signResponse.json().catch(()=>({}));
+  if(!signResponse.ok||!signData.uploadUrl||!signData.key) throw new Error(signData.error||('UPLOAD_URL_FAILED_'+signResponse.status));
+  submit.textContent='アップロード中…';status.textContent='音声ファイルをアップロードしています…';
+  const putResponse=await fetch(signData.uploadUrl,{method:'PUT',headers:{'Content-Type':contentType},body:file});
+  if(!putResponse.ok) throw new Error('DBBYTE_UPLOAD_FAILED_'+putResponse.status);
+  status.textContent='曲情報を保存しています…';
+  const saved=await parent.createPortalMusicTrack({
+   title,artist,album,storageKey:signData.key,contentType,size:file.size,durationSeconds:0,coverDataUrl:''
+  });
+  status.textContent='登録しました！ 曲情報ID: '+saved.id;
+  submit.textContent='登録完了';
+  setTimeout(()=>closeUploadDialog(),1200);
+ }catch(error){
+  console.error('Portal Music upload failed:',error);
+  status.textContent='登録に失敗しました: '+(error.message||String(error));
+ }finally{
+  submit.disabled=false;
+  if(submit.textContent!=='登録完了') submit.textContent='アップロード';
+ }
+}
+
 render();renderSearch();renderLibrary();setInterval(()=>{document.getElementById('accountBtn').textContent=isLogged()?'Portal-App連携':'ゲスト'},1500);
 </script>
 </div>
