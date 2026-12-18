@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.2.8</title>
+  <title>Portal App v1.2.9</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1405,10 +1405,15 @@
       const album = String(updates?.album || "").trim().slice(0, 120);
       if (!title || !artist) throw new Error("INVALID_TRACK_METADATA");
 
+      const coverDataUrl = updates?.coverDataUrl === undefined
+        ? existing.coverDataUrl || ""
+        : String(updates.coverDataUrl || "");
+      if (coverDataUrl.length > 900000) throw new Error("COVER_TOO_LARGE");
       const payload = {
         title,
         artist,
         album,
+        ...(updates?.coverDataUrl !== undefined ? { coverDataUrl } : {}),
         updatedAt: new Date().toISOString()
       };
       await updateDoc(ref, payload);
@@ -2119,7 +2124,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = "v1.2.8";
+    const APP_VERSION = "v1.2.9";
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
