@@ -1363,7 +1363,7 @@
       const title = String(trackData?.title || "").trim().slice(0, 120);
       const artist = String(trackData?.artist || "").trim().slice(0, 120);
       const storageKey = String(trackData?.storageKey || "");
-      if (!title || !artist || !/^tracks\\/[A-Za-z0-9_-]{1,128}\\/[A-Za-z0-9._-]{1,180}$/.test(storageKey)) {
+      if (!title || !artist || !/^tracks\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9._-]{1,180}$/.test(storageKey)) {
         throw new Error("INVALID_TRACK_DATA");
       }
       const payload = {
