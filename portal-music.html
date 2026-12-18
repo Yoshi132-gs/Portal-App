@@ -27,7 +27,7 @@
  <h2 class="font-bold mb-3">みんなの公開プレイリスト</h2><div id="publicPlaylists" class="grid grid-cols-2 gap-3 mb-7"></div>
  <h2 class="font-bold mb-3">人気の曲</h2><div id="popularTracks" class="space-y-1 mb-7"></div>
  <h2 class="font-bold mb-3">人気のプレイリスト</h2><div class="grid grid-cols-2 gap-3 mb-7" id="popularPlaylists"></div>
- <h2 class="font-bold mb-3">Jam</h2><div class="rounded-2xl bg-[#141d17] border border-[#26372c] p-4 flex justify-between items-center"><span class="text-sm text-slate-300">参加中・開催中のJam</span><button onclick="requireLogin('Jam')" class="bg-[#55e58a] text-[#07110a] rounded-full px-4 py-2 text-xs font-bold">Jamを開始</button></div>
+ <h2 class="font-bold mb-3">Jam</h2><div class="rounded-2xl bg-[#141d17] border border-[#26372c] p-4 flex justify-between items-center"><span class="text-sm text-slate-300">参加中・開催中のJam</span><button onclick="openJamDialog()" class="bg-[#55e58a] text-[#07110a] rounded-full px-4 py-2 text-xs font-bold">Jamを開始</button></div>
 </section>
 <section id="search" class="screen">
  <h1 class="text-2xl font-bold mb-5">曲一覧</h1><input id="searchInput" placeholder="曲名・アーティスト名で検索" oninput="renderSearch()">
@@ -43,8 +43,8 @@
  <div class="space-y-3">
  <button onclick="openUploadDialog()" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">＋</span><span class="font-semibold">曲を登録</span></button>
  <button onclick="createPlaylist()" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">▤</span><span class="font-semibold">プレイリストを作成</span></button>
- <button onclick="requireLogin('Jam')" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">◉</span><span class="font-semibold">Jamを開始</span></button>
- <button onclick="requireLogin('共同編集プレイリスト')" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">♧</span><span class="font-semibold">共同編集プレイリストを作成</span></button>
+ <button onclick="openJamDialog()" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">◉</span><span class="font-semibold">Jamを開始</span></button>
+ <button onclick="openCollaborativePlaylistDialog()" class="w-full p-4 rounded-2xl bg-[#141d17] border border-[#26372c] text-left flex items-center gap-4"><span class="text-2xl green">♧</span><span class="font-semibold">共同編集プレイリストを作成</span></button>
  </div>
 </section>
 <section id="profile" class="screen">
@@ -131,6 +131,14 @@ function renderSearch(){const q=document.getElementById('searchInput').value.tri
 function setSearchFilter(f,b){searchFilter=f;document.querySelectorAll('#searchFilters .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderSearch()}
 function renderLibrary(){document.getElementById('libraryContent').innerHTML=filter==='favorite'?tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join(''):filter==='playlist'?playlists.map(listCard).join(''):('<div class="flex items-center gap-3 py-2"><div class="w-12 h-12 rounded-lg bg-[#55e58a] text-black grid place-items-center text-xl">♥</div><div><div class="font-semibold text-sm">お気に入りの曲</div><div class="text-xs text-slate-500">'+favorites.length+'曲</div></div></div>')+playlists.map(p=>'<div class="py-2">'+listCard(p)+'</div>').join('')}
 function libraryFilter(f,b){filter=f;document.querySelectorAll('#library .pill').forEach(x=>x.classList.remove('selected'));b.classList.add('selected');renderLibrary()}
+function openJamDialog(){
+ if(!requireLogin('Jam')) return;
+ modal('Jamを開始','<div class="text-sm text-slate-300 leading-relaxed">Jam機能は現在準備中です。まだルームの作成・参加やリアルタイム再生同期には対応していません。</div>',closeModal,'閉じる');
+}
+function openCollaborativePlaylistDialog(){
+ if(!requireLogin('共同編集プレイリスト')) return;
+ modal('共同編集プレイリスト','<div class="text-sm text-slate-300 leading-relaxed">共同編集機能は現在準備中です。複数ユーザー間での共有・同時編集はまだ利用できません。</div>',closeModal,'閉じる');
+}
 function createPlaylist(){if(!requireLogin('プレイリスト作成'))return;modal('プレイリストを作成','<input id="newPlaylistName" placeholder="プレイリスト名"><label class="flex items-center gap-2 mt-3 text-xs text-slate-300"><input id="newPlaylistPublic" type="checkbox" style="width:auto">公開する</label>',()=>{const n=document.getElementById('newPlaylistName').value.trim();if(n){playlists.push({name:n,owner:'自分',count:0,cover:'cover',public:document.getElementById('newPlaylistPublic').checked});render();renderLibrary()}closeModal()},'作成')}
 function openPublicList(name){modal(name,'<div class="text-sm text-slate-400">公開プレイリスト</div><div class="mt-4 flex gap-2"><button class="pill selected" onclick="closeModal()">再生</button><button class="pill" onclick="savePublicList()">ライブラリに保存</button></div>',closeModal,'閉じる')}
 function savePublicList(){if(!requireLogin('ライブラリへの保存'))return;closeModal()}
