@@ -142,6 +142,36 @@
     }
     #homeViewport.christmas-mode .christmas-decor { display: block; }
     .christmas-no-snow .christmas-flake { display: none; }
+
+    /* 左上のカラフルなクリスマス電飾ガーランド */
+    .christmas-garland {
+      position:absolute; z-index:2; top:0; left:0; width:174px; height:76px;
+      pointer-events:none; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));
+    }
+    .christmas-garland .garland-wire {
+      position:absolute; left:-12px; top:-29px; width:190px; height:78px;
+      border:2px solid transparent; border-bottom-color:#253c36;
+      border-radius:0 0 50% 50%; transform:rotate(7deg);
+    }
+    .christmas-garland .bulb {
+      position:absolute; width:10px; height:14px; border-radius:50% 50% 45% 45%;
+      background:currentColor; box-shadow:0 0 8px currentColor,0 0 15px currentColor;
+      animation:garlandGlow 1.8s ease-in-out infinite alternate;
+    }
+    .christmas-garland .bulb::before {
+      content:""; position:absolute; width:5px; height:4px; left:2.5px; top:-3px;
+      border-radius:2px 2px 0 0; background:#344b42;
+    }
+    .christmas-garland .red { left:17px; top:25px; color:#ff4b58; }
+    .christmas-garland .gold { left:48px; top:43px; color:#ffd34e; animation-delay:.35s; }
+    .christmas-garland .blue { left:82px; top:51px; color:#54c8ff; animation-delay:.7s; }
+    .christmas-garland .green { left:117px; top:45px; color:#58e08b; animation-delay:1.05s; }
+    .christmas-garland .pink { left:150px; top:25px; color:#ff83cf; animation-delay:1.4s; }
+    @keyframes garlandGlow {
+      from { opacity:.72; filter:brightness(.85); }
+      to { opacity:1; filter:brightness(1.35); }
+    }
+
     .christmas-wreath { display:none; position:relative; flex:0 0 auto; width:42px; height:42px; margin-left:10px; border:8px dotted #237a45; border-radius:50%; background:radial-gradient(circle,rgba(15,45,35,.78) 48%,transparent 51%); box-shadow:0 0 0 2px rgba(222,185,75,.85),0 3px 10px rgba(0,0,0,.28); }
     #homeViewport.christmas-mode .christmas-wreath { display:block; }
     .christmas-wreath::before,.christmas-wreath::after { content:""; position:absolute; width:10px; height:7px; top:-7px; background:#c62828; border-radius:8px 8px 2px 2px; }
@@ -322,6 +352,7 @@
       <span class="christmas-flake"></span><span class="christmas-flake"></span>
       <span class="christmas-flake"></span><span class="christmas-flake"></span>
       <span class="christmas-flake"></span>
+      <div class="christmas-garland"><span class="garland-wire"></span><i class="bulb red"></i><i class="bulb gold"></i><i class="bulb blue"></i><i class="bulb green"></i><i class="bulb pink"></i></div>
       <div class="christmas-snowbank"></div>
       <div class="christmas-tree">
         <span class="tree-star">★</span><span class="tree-layer top"></span>
@@ -2322,7 +2353,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.3.7';
+    const APP_VERSION = 'v1.3.8';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
