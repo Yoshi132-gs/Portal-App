@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.3.12</title>
+  <title>Portal App v1.3.13</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -145,11 +145,11 @@
 
     /* 右上のモミの葉とオーナメントのガーランド */
     .christmas-pine-garland {
-      position:absolute; z-index:2; top:30px; right:36px; width:230px; height:100px;
+      position:absolute; z-index:2; top:0; right:0; width:380px; height:130px;
       pointer-events:none; filter:drop-shadow(0 2px 3px rgba(0,0,0,.3));
     }
     .christmas-pine-garland .pine-cord {
-      position:absolute; right:-12px; top:-30px; width:245px; height:82px;
+      position:absolute; right:-2px; top:-58px; width:390px; height:125px;
       border:2px solid transparent; border-bottom-color:#253c36;
       border-radius:0 0 50% 50%; transform:rotate(-7deg);
     }
@@ -168,6 +168,8 @@
     .christmas-pine-garland .sprig-two { right:57px; top:48px; transform:rotate(-12deg); }
     .christmas-pine-garland .sprig-three { right:5px; top:28px; transform:rotate(18deg); }
     .christmas-pine-garland .sprig-four { right:178px; top:20px; transform:rotate(12deg); }
+    .christmas-pine-garland .sprig-five { right:258px; top:12px; transform:rotate(12deg); }
+    .christmas-pine-garland .sprig-six { right:330px; top:4px; transform:rotate(12deg); }
     .christmas-pine-garland .ornament {
       position:absolute; width:15px; height:17px; border-radius:48% 48% 50% 50%;
       box-shadow:inset -3px -3px 4px rgba(0,0,0,.2),0 0 7px rgba(255,255,255,.22);
@@ -180,11 +182,12 @@
     .christmas-pine-garland .ornament.gold { right:77px; top:67px; background:linear-gradient(135deg,#fff0a6,#c18a20); }
     .christmas-pine-garland .ornament.green { right:19px; top:49px; background:linear-gradient(135deg,#8be0a3,#167443); }
     .christmas-pine-garland .ornament.extra { right:199px; top:43px; background:linear-gradient(135deg,#ffb1c1,#c0265a); }
+    .christmas-pine-garland .ornament.far-left { right:286px; top:28px; background:linear-gradient(135deg,#fff0a6,#c18a20); }
 
 
     /* 左上のカラフルなクリスマス電飾ガーランド */
     .christmas-garland {
-      position:absolute; z-index:2; top:12px; left:12px; width:174px; height:76px;
+      position:absolute; z-index:2; top:20px; left:12px; width:174px; height:76px;
       pointer-events:none; filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));
     }
     .christmas-garland .garland-wire {
@@ -392,7 +395,7 @@
       <span class="christmas-flake"></span><span class="christmas-flake"></span>
       <span class="christmas-flake"></span>
       <div class="christmas-garland"><span class="garland-wire"></span><i class="bulb red"></i><i class="bulb gold"></i><i class="bulb blue"></i><i class="bulb green"></i><i class="bulb pink"></i></div>
-      <div class="christmas-pine-garland"><span class="pine-cord"></span><i class="pine-sprig sprig-one"></i><i class="pine-sprig sprig-two"></i><i class="pine-sprig sprig-three"></i><i class="pine-sprig sprig-four"></i><i class="ornament red"></i><i class="ornament gold"></i><i class="ornament green"></i><i class="ornament extra"></i></div>
+      <div class="christmas-pine-garland"><span class="pine-cord"></span><i class="pine-sprig sprig-one"></i><i class="pine-sprig sprig-two"></i><i class="pine-sprig sprig-three"></i><i class="pine-sprig sprig-four"></i><i class="pine-sprig sprig-five"></i><i class="pine-sprig sprig-six"></i><i class="ornament red"></i><i class="ornament gold"></i><i class="ornament green"></i><i class="ornament extra"></i><i class="ornament far-left"></i></div>
       <div class="christmas-snowbank"></div>
       <div class="christmas-tree">
         <span class="tree-star">★</span><span class="tree-layer top"></span>
@@ -2393,7 +2396,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.3.12';
+    const APP_VERSION = 'v1.3.13';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
