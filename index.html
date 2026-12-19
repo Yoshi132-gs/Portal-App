@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.3.5</title>
+  <title>Portal App v1.3.6</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -141,6 +141,19 @@
       overflow: hidden;
     }
     #homeViewport.christmas-mode .christmas-decor { display: block; }
+    .christmas-no-snow .christmas-flake { display: none; }
+    .christmas-wreath { position:relative; flex:0 0 auto; width:42px; height:42px; margin-left:10px; border:8px dotted #237a45; border-radius:50%; background:radial-gradient(circle,rgba(15,45,35,.78) 48%,transparent 51%); box-shadow:0 0 0 2px rgba(222,185,75,.85),0 3px 10px rgba(0,0,0,.28); }
+    .christmas-wreath::before,.christmas-wreath::after { content:""; position:absolute; width:10px; height:7px; top:-7px; background:#c62828; border-radius:8px 8px 2px 2px; }
+    .christmas-wreath::before { left:5px; transform:rotate(28deg); }
+    .christmas-wreath::after { right:5px; transform:rotate(-28deg); }
+    .christmas-tree { position:absolute; left:clamp(14px,4vw,48px); bottom:22px; width:82px; height:116px; filter:drop-shadow(0 4px 5px rgba(20,50,65,.24)); }
+    .christmas-tree .tree-layer { position:absolute; left:50%; transform:translateX(-50%); width:0; height:0; border-left:34px solid transparent; border-right:34px solid transparent; border-bottom:48px solid #176b43; }
+    .christmas-tree .tree-layer.top { top:8px; border-left-width:23px; border-right-width:23px; border-bottom-width:38px; border-bottom-color:#218653; }
+    .christmas-tree .tree-layer.middle { top:29px; }
+    .christmas-tree .tree-layer.bottom { top:54px; border-left-width:41px; border-right-width:41px; border-bottom-width:53px; border-bottom-color:#145c3b; }
+    .christmas-tree .tree-trunk { position:absolute; width:14px; height:19px; left:34px; bottom:0; background:#80512f; border-radius:2px; }
+    .christmas-tree .tree-star { position:absolute; top:-2px; left:34px; color:#facc15; font-size:19px; line-height:1; text-shadow:0 0 8px rgba(250,204,21,.65); }
+    .christmas-tree .tree-baubles { position:absolute; inset:28px 0 16px; background:radial-gradient(circle at 34% 32%,#ef4444 0 3px,transparent 4px),radial-gradient(circle at 66% 47%,#facc15 0 3px,transparent 4px),radial-gradient(circle at 42% 68%,#60a5fa 0 3px,transparent 4px),radial-gradient(circle at 72% 76%,#ef4444 0 3px,transparent 4px); }
     .christmas-snowbank {
       position: absolute;
       left: -5%;
@@ -309,6 +322,11 @@
       <span class="christmas-flake"></span><span class="christmas-flake"></span>
       <span class="christmas-flake"></span>
       <div class="christmas-snowbank"></div>
+      <div class="christmas-tree">
+        <span class="tree-star">★</span><span class="tree-layer top"></span>
+        <span class="tree-layer middle"></span><span class="tree-layer bottom"></span>
+        <span class="tree-baubles"></span><span class="tree-trunk"></span>
+      </div>
       <div class="christmas-snowman">
         <div class="snowman-arm"></div><div class="snowman-arm right"></div>
         <div class="snowman-body"></div><div class="snowman-head"></div>
@@ -320,9 +338,12 @@
 
     <!-- 上部ステータスバー（時計・日付・アカウント情報） -->
     <header class="relative z-10 flex items-center justify-between px-5 pt-4 pb-2 sm:px-8 sm:pt-6">
-      <div>
+      <div class="flex items-center">
+        <div>
         <div id="clockTime" class="text-2xl sm:text-3xl font-bold tracking-tight text-white drop-shadow">00:00</div>
         <div id="clockDate" class="text-xs sm:text-sm text-slate-200/90 font-medium drop-shadow">1月1日 (月)</div>
+        </div>
+        <div class="christmas-wreath" aria-hidden="true"></div>
       </div>
 
       <div class="flex items-center gap-2">
@@ -2300,7 +2321,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.3.5';
+    const APP_VERSION = 'v1.3.6';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -4989,7 +5010,10 @@
     function updateChristmasHomeTheme() {
       const now = new Date();
       const isChristmasPeriod = now.getMonth() === 11 && now.getDate() >= 15 && now.getDate() <= 26;
-      document.getElementById("homeViewport")?.classList.toggle("christmas-mode", isChristmasPeriod);
+      const home = document.getElementById("homeViewport");
+      home?.classList.toggle("christmas-mode", isChristmasPeriod);
+      const noSnowPeriod = isChristmasPeriod && now.getDate() <= 19;
+      document.getElementById("christmasDecor")?.classList.toggle("christmas-no-snow", noSnowPeriod);
     }
 
     window.addEventListener("DOMContentLoaded", () => {
