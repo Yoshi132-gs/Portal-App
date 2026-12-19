@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.3.1</title>
+  <title>Portal App v1.3.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -125,6 +125,168 @@
       pointer-events: auto;
     }
 
+    /* 期間限定クリスマスホーム演出 */
+    #homeViewport.christmas-mode {
+      background:
+        radial-gradient(circle at 15% 12%, rgba(125, 211, 252, 0.22), transparent 38%),
+        radial-gradient(circle at 85% 18%, rgba(248, 250, 252, 0.12), transparent 36%),
+        linear-gradient(160deg, #123b3b 0%, #071b2a 58%, #102b35 100%);
+    }
+    .christmas-decor {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 20;
+      pointer-events: none;
+      overflow: hidden;
+    }
+    #homeViewport.christmas-mode .christmas-decor { display: block; }
+    .christmas-snowbank {
+      position: absolute;
+      left: -5%;
+      right: -5%;
+      bottom: -28px;
+      height: 86px;
+      background: linear-gradient(180deg, #ffffff 0%, #e8f5fb 72%, #c9e3ef 100%);
+      border-radius: 48% 52% 0 0 / 24% 28% 0 0;
+      box-shadow: 0 -8px 24px rgba(219, 242, 255, 0.22);
+    }
+    .christmas-snowbank::before {
+      content: "";
+      position: absolute;
+      left: -4%;
+      right: 38%;
+      top: -17px;
+      height: 36px;
+      border-radius: 50%;
+      background: #f8fdff;
+    }
+    .christmas-flake {
+      position: absolute;
+      top: -18px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgba(255,255,255,.9);
+      box-shadow: 0 0 9px rgba(255,255,255,.7);
+      animation: christmasFall linear infinite;
+    }
+    .christmas-flake:nth-child(1) { left: 12%; animation-duration: 8s; animation-delay: -3s; }
+    .christmas-flake:nth-child(2) { left: 31%; width: 5px; height: 5px; animation-duration: 10s; animation-delay: -7s; }
+    .christmas-flake:nth-child(3) { left: 54%; animation-duration: 9s; animation-delay: -5s; }
+    .christmas-flake:nth-child(4) { left: 73%; width: 5px; height: 5px; animation-duration: 11s; animation-delay: -2s; }
+    .christmas-flake:nth-child(5) { left: 91%; animation-duration: 8.5s; animation-delay: -6s; }
+    @keyframes christmasFall {
+      0% { transform: translate3d(0, -20px, 0); opacity: 0; }
+      12% { opacity: .9; }
+      88% { opacity: .8; }
+      100% { transform: translate3d(24px, 110vh, 0); opacity: 0; }
+    }
+    .christmas-snowman {
+      position: absolute;
+      right: clamp(16px, 5vw, 58px);
+      bottom: 25px;
+      width: 76px;
+      height: 112px;
+      filter: drop-shadow(0 4px 5px rgba(20, 50, 65, .22));
+    }
+    .snowman-body, .snowman-head {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: linear-gradient(145deg, #fff 0%, #e7f3f8 100%);
+      border: 1px solid #d2e5ed;
+    }
+    .snowman-body { width: 64px; height: 64px; bottom: 0; }
+    .snowman-head { width: 43px; height: 43px; bottom: 53px; z-index: 2; }
+    .snowman-hat {
+      position: absolute;
+      z-index: 3;
+      width: 32px;
+      height: 17px;
+      left: 22px;
+      bottom: 91px;
+      background: #b91c1c;
+      border-radius: 5px 5px 2px 2px;
+      border-bottom: 4px solid #f8fafc;
+      transform: rotate(-7deg);
+    }
+    .snowman-hat::before {
+      content: "";
+      position: absolute;
+      width: 40px;
+      height: 5px;
+      left: -4px;
+      bottom: -5px;
+      border-radius: 5px;
+      background: #f8fafc;
+    }
+    .snowman-eyes {
+      position: absolute;
+      top: 14px;
+      left: 12px;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #243746;
+      box-shadow: 13px 0 #243746;
+    }
+    .snowman-nose {
+      position: absolute;
+      top: 21px;
+      left: 20px;
+      width: 13px;
+      height: 6px;
+      background: #f59e0b;
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+    }
+    .snowman-scarf {
+      position: absolute;
+      z-index: 4;
+      left: 10px;
+      bottom: 49px;
+      width: 56px;
+      height: 9px;
+      border-radius: 6px;
+      background: #b91c1c;
+      transform: rotate(-4deg);
+    }
+    .snowman-scarf::after {
+      content: "";
+      position: absolute;
+      right: 7px;
+      top: 5px;
+      width: 9px;
+      height: 20px;
+      border-radius: 0 0 4px 4px;
+      background: #b91c1c;
+      transform: rotate(-8deg);
+    }
+    .snowman-buttons {
+      position: absolute;
+      z-index: 2;
+      left: 31px;
+      bottom: 17px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #334155;
+      box-shadow: 0 -13px #334155, 0 -26px #334155;
+    }
+    .snowman-arm {
+      position: absolute;
+      z-index: 1;
+      width: 25px;
+      height: 3px;
+      bottom: 37px;
+      background: #8b5e3c;
+      transform: rotate(-24deg);
+      left: -2px;
+      border-radius: 3px;
+    }
+    .snowman-arm.right { left: auto; right: -2px; transform: rotate(24deg); }
+
     /* トリミングキャンバスのドラッグカーソル */
     #cropCanvas {
       cursor: grab;
@@ -141,6 +303,20 @@
   <div id="homeViewport" class="relative w-full h-full default-wallpaper bg-cover bg-center flex flex-col justify-between overflow-hidden">
     <!-- 壁紙の視認性を保つ薄暗いオーバーレイ -->
     <div id="wallpaperDimOverlay" class="absolute inset-0 bg-slate-950/25 pointer-events-none transition-opacity duration-300"></div>
+
+    <div id="christmasDecor" class="christmas-decor" aria-hidden="true">
+      <span class="christmas-flake"></span><span class="christmas-flake"></span>
+      <span class="christmas-flake"></span><span class="christmas-flake"></span>
+      <span class="christmas-flake"></span>
+      <div class="christmas-snowbank"></div>
+      <div class="christmas-snowman">
+        <div class="snowman-arm"></div><div class="snowman-arm right"></div>
+        <div class="snowman-body"></div><div class="snowman-head"></div>
+        <div class="snowman-hat"></div><div class="snowman-eyes"></div>
+        <div class="snowman-nose"></div><div class="snowman-scarf"></div>
+        <div class="snowman-buttons"></div>
+      </div>
+    </div>
 
     <!-- 上部ステータスバー（時計・日付・アカウント情報） -->
     <header class="relative z-10 flex items-center justify-between px-5 pt-4 pb-2 sm:px-8 sm:pt-6">
@@ -2124,7 +2300,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.3.4';
+    const APP_VERSION = 'v1.3.5';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -4810,11 +4986,18 @@
     // =========================================================
     // 11. 初期化エントリーポイント
     // =========================================================
+    function updateChristmasHomeTheme() {
+      const now = new Date();
+      const isChristmasPeriod = now.getMonth() === 11 && now.getDate() >= 15 && now.getDate() <= 26;
+      document.getElementById("homeViewport")?.classList.toggle("christmas-mode", isChristmasPeriod);
+    }
+
     window.addEventListener("DOMContentLoaded", () => {
       document.title = APP_TITLE;
       updateClock();
       setInterval(updateClock, 1000);
       applyWallpaperVisual();
+      updateChristmasHomeTheme();
       renderAppGrid();
       setupLongPressDetection();
       setupCropCanvasInteraction();
