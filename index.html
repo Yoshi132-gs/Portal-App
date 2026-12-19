@@ -142,7 +142,8 @@
     }
     #homeViewport.christmas-mode .christmas-decor { display: block; }
     .christmas-no-snow .christmas-flake { display: none; }
-    .christmas-wreath { position:relative; flex:0 0 auto; width:42px; height:42px; margin-left:10px; border:8px dotted #237a45; border-radius:50%; background:radial-gradient(circle,rgba(15,45,35,.78) 48%,transparent 51%); box-shadow:0 0 0 2px rgba(222,185,75,.85),0 3px 10px rgba(0,0,0,.28); }
+    .christmas-wreath { display:none; position:relative; flex:0 0 auto; width:42px; height:42px; margin-left:10px; border:8px dotted #237a45; border-radius:50%; background:radial-gradient(circle,rgba(15,45,35,.78) 48%,transparent 51%); box-shadow:0 0 0 2px rgba(222,185,75,.85),0 3px 10px rgba(0,0,0,.28); }
+    #homeViewport.christmas-mode .christmas-wreath { display:block; }
     .christmas-wreath::before,.christmas-wreath::after { content:""; position:absolute; width:10px; height:7px; top:-7px; background:#c62828; border-radius:8px 8px 2px 2px; }
     .christmas-wreath::before { left:5px; transform:rotate(28deg); }
     .christmas-wreath::after { right:5px; transform:rotate(-28deg); }
