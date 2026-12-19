@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.3.6</title>
+  <title>Portal App v1.3.7</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -153,7 +153,7 @@
     .christmas-tree .tree-layer.middle { top:29px; }
     .christmas-tree .tree-layer.bottom { top:54px; border-left-width:41px; border-right-width:41px; border-bottom-width:53px; border-bottom-color:#145c3b; }
     .christmas-tree .tree-trunk { position:absolute; width:14px; height:19px; left:34px; bottom:0; background:#80512f; border-radius:2px; }
-    .christmas-tree .tree-star { position:absolute; top:-2px; left:34px; color:#facc15; font-size:19px; line-height:1; text-shadow:0 0 8px rgba(250,204,21,.65); }
+    .christmas-tree .tree-star { position:absolute; z-index:5; top:-7px; left:50%; display:block; width:28px; transform:translateX(-50%); color:#facc15; font-size:23px; line-height:1; text-align:center; text-shadow:0 0 8px rgba(250,204,21,.65),0 1px 2px rgba(0,0,0,.35); }
     .christmas-tree .tree-baubles { position:absolute; inset:28px 0 16px; background:radial-gradient(circle at 34% 32%,#ef4444 0 3px,transparent 4px),radial-gradient(circle at 66% 47%,#facc15 0 3px,transparent 4px),radial-gradient(circle at 42% 68%,#60a5fa 0 3px,transparent 4px),radial-gradient(circle at 72% 76%,#ef4444 0 3px,transparent 4px); }
     .christmas-snowbank {
       position: absolute;
@@ -2322,7 +2322,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.3.6';
+    const APP_VERSION = 'v1.3.7';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
