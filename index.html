@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.4.4</title>
+  <title>Portal App v1.4.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -145,13 +145,14 @@
 
     /* 右上のモミの葉とオーナメントのガーランド */
     .christmas-pine-garland {
-      position:absolute; z-index:2; top:0; right:0; width:380px; height:130px;
+      position:absolute; z-index:2; top:0; right:0; width:547px; height:127px;
       pointer-events:none; filter:drop-shadow(0 2px 3px rgba(0,0,0,.3));
     }
     .christmas-pine-garland .pine-cord {
-      position:absolute; left:-65px; right:auto; top:-82px; width:455px; height:140px;
-      border:2px solid transparent; border-bottom-color:#253c36;
-      border-radius:0 0 50% 50%; transform:rotate(0deg);
+      position:absolute; inset:0; width:100%; height:100%; overflow:visible;
+    }
+    .christmas-pine-garland .pine-cord path {
+      fill:none; stroke:#253c36; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round;
     }
     .christmas-pine-garland .pine-sprig {
       position:absolute; height:3px; width:48px; border-radius:3px;
@@ -395,7 +396,7 @@
       <span class="christmas-flake"></span><span class="christmas-flake"></span>
       <span class="christmas-flake"></span>
       <div class="christmas-garland"><span class="garland-wire"></span><i class="bulb red"></i><i class="bulb gold"></i><i class="bulb blue"></i><i class="bulb green"></i><i class="bulb pink"></i></div>
-      <div class="christmas-pine-garland"><span class="pine-cord"></span><i class="pine-sprig sprig-one"></i><i class="pine-sprig sprig-two"></i><i class="pine-sprig sprig-three"></i><i class="pine-sprig sprig-four"></i><i class="pine-sprig sprig-five"></i><i class="pine-sprig sprig-six"></i><i class="ornament red"></i><i class="ornament gold"></i><i class="ornament green"></i><i class="ornament extra"></i><i class="ornament far-left"></i></div>
+      <div class="christmas-pine-garland"><svg class="pine-cord" viewBox="0 0 547 127" preserveAspectRatio="none" aria-hidden="true"><path d="M 40 45 C 105 68, 165 78, 225 75 C 270 73, 302 88, 350 91 C 405 94, 462 66, 520 39 C 531 34, 539 29, 547 25" /></svg><i class="pine-sprig sprig-one"></i><i class="pine-sprig sprig-two"></i><i class="pine-sprig sprig-three"></i><i class="pine-sprig sprig-four"></i><i class="pine-sprig sprig-five"></i><i class="pine-sprig sprig-six"></i><i class="ornament red"></i><i class="ornament gold"></i><i class="ornament green"></i><i class="ornament extra"></i><i class="ornament far-left"></i></div>
       <div class="christmas-snowbank"></div>
       <div class="christmas-tree">
         <span class="tree-star">★</span><span class="tree-layer top"></span>
@@ -2396,7 +2397,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.4.4';
+    const APP_VERSION = 'v1.4.5';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
