@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.4.6</title>
+  <title>Portal App v1.4.7</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -145,14 +145,13 @@
 
     /* 右上のモミの葉とオーナメントのガーランド */
     .christmas-pine-garland {
-      position:absolute; z-index:2; top:0; right:0; width:547px; height:127px;
+      position:absolute; z-index:2; top:0; right:0; width:380px; height:130px;
       pointer-events:none; filter:drop-shadow(0 2px 3px rgba(0,0,0,.3));
     }
     .christmas-pine-garland .pine-cord {
-      position:absolute; inset:0; width:100%; height:100%; overflow:visible;
-    }
-    .christmas-pine-garland .pine-cord path {
-      fill:none; stroke:#253c36; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round;
+      position:absolute; left:-65px; right:auto; top:-82px; width:455px; height:140px;
+      border:2px solid transparent; border-bottom-color:#253c36;
+      border-radius:0 0 50% 50%; transform:rotate(0deg);
     }
     .christmas-pine-garland .pine-sprig {
       position:absolute; height:3px; width:48px; border-radius:3px;
@@ -165,12 +164,12 @@
     }
     .christmas-pine-garland .pine-sprig::before { left:5px; top:-5px; transform:rotate(-35deg); }
     .christmas-pine-garland .pine-sprig::after { right:2px; top:5px; transform:rotate(35deg); }
-    .christmas-pine-garland .sprig-one { right:112px; top:54px; transform:rotate(18deg); }
-    .christmas-pine-garland .sprig-two { right:57px; top:44px; transform:rotate(-12deg); }
-    .christmas-pine-garland .sprig-three { right:5px; top:22px; transform:rotate(18deg); }
-    .christmas-pine-garland .sprig-four { right:158px; top:48px; transform:rotate(12deg); }
-    .christmas-pine-garland .sprig-five { right:228px; top:28px; transform:rotate(12deg); }
-    .christmas-pine-garland .sprig-six { right:290px; top:4px; transform:rotate(12deg); }
+    .christmas-pine-garland .sprig-one { right:112px; top:43px; transform:rotate(-8deg); }
+    .christmas-pine-garland .sprig-two { right:57px; top:4px; transform:rotate(-28deg); }
+    .christmas-pine-garland .sprig-three { right:5px; top:-42px; transform:rotate(-42deg); }
+    .christmas-pine-garland .sprig-four { right:158px; top:48px; transform:rotate(4deg); }
+    .christmas-pine-garland .sprig-five { right:228px; top:43px; transform:rotate(20deg); }
+    .christmas-pine-garland .sprig-six { right:290px; top:16px; transform:rotate(28deg); }
     .christmas-pine-garland .ornament {
       position:absolute; width:15px; height:17px; border-radius:48% 48% 50% 50%;
       box-shadow:inset -3px -3px 4px rgba(0,0,0,.2),0 0 7px rgba(255,255,255,.22);
@@ -179,11 +178,11 @@
       content:""; position:absolute; width:6px; height:4px; left:4.5px; top:-4px;
       border:1px solid #e6c66b; border-bottom:0; border-radius:4px 4px 0 0;
     }
-    .christmas-pine-garland .ornament.red { right:137px; top:64px; background:linear-gradient(135deg,#ff7777,#b91c1c); }
-    .christmas-pine-garland .ornament.gold { right:77px; top:54px; background:linear-gradient(135deg,#fff0a6,#c18a20); }
-    .christmas-pine-garland .ornament.green { right:19px; top:27px; background:linear-gradient(135deg,#8be0a3,#167443); }
-    .christmas-pine-garland .ornament.extra { right:179px; top:58px; background:linear-gradient(135deg,#ffb1c1,#c0265a); }
-    .christmas-pine-garland .ornament.far-left { right:246px; top:40px; background:linear-gradient(135deg,#fff0a6,#c18a20); }
+    .christmas-pine-garland .ornament.red { right:137px; top:57px; background:linear-gradient(135deg,#ff7777,#b91c1c); }
+    .christmas-pine-garland .ornament.gold { right:77px; top:20px; background:linear-gradient(135deg,#fff0a6,#c18a20); }
+    .christmas-pine-garland .ornament.green { right:19px; top:-24px; background:linear-gradient(135deg,#8be0a3,#167443); }
+    .christmas-pine-garland .ornament.extra { right:179px; top:61px; background:linear-gradient(135deg,#ffb1c1,#c0265a); }
+    .christmas-pine-garland .ornament.far-left { right:246px; top:59px; background:linear-gradient(135deg,#fff0a6,#c18a20); }
 
 
     /* 左上のカラフルなクリスマス電飾ガーランド */
@@ -396,7 +395,7 @@
       <span class="christmas-flake"></span><span class="christmas-flake"></span>
       <span class="christmas-flake"></span>
       <div class="christmas-garland"><span class="garland-wire"></span><i class="bulb red"></i><i class="bulb gold"></i><i class="bulb blue"></i><i class="bulb green"></i><i class="bulb pink"></i></div>
-      <div class="christmas-pine-garland"><svg class="pine-cord" viewBox="0 0 547 127" preserveAspectRatio="none" aria-hidden="true"><path d="M 40 45 C 105 68, 165 78, 225 75 C 270 73, 302 88, 350 91 C 405 94, 462 66, 520 39 C 531 34, 539 29, 547 25" /></svg><i class="pine-sprig sprig-one"></i><i class="pine-sprig sprig-two"></i><i class="pine-sprig sprig-three"></i><i class="pine-sprig sprig-four"></i><i class="pine-sprig sprig-five"></i><i class="pine-sprig sprig-six"></i><i class="ornament red"></i><i class="ornament gold"></i><i class="ornament green"></i><i class="ornament extra"></i><i class="ornament far-left"></i></div>
+      <div class="christmas-pine-garland"><span class="pine-cord"></span><i class="pine-sprig sprig-one"></i><i class="pine-sprig sprig-two"></i><i class="pine-sprig sprig-three"></i><i class="pine-sprig sprig-four"></i><i class="pine-sprig sprig-five"></i><i class="pine-sprig sprig-six"></i><i class="ornament red"></i><i class="ornament gold"></i><i class="ornament green"></i><i class="ornament extra"></i><i class="ornament far-left"></i></div>
       <div class="christmas-snowbank"></div>
       <div class="christmas-tree">
         <span class="tree-star">★</span><span class="tree-layer top"></span>
@@ -2397,7 +2396,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.4.6';
+    const APP_VERSION = 'v1.4.7';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
