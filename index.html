@@ -1595,7 +1595,9 @@
       query,
       where,
       getDocs,
-      increment
+      increment,
+      arrayUnion,
+      arrayRemove
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -2125,6 +2127,28 @@
       }
 
       await updateDoc(chatRef, updates);
+    };
+
+    window.setLimeChatPinnedInCloud = async function (chatId, pinned) {
+      if (!currentUser || !chatId) throw new Error("NOT_LOGGED_IN");
+      await updateDoc(doc(db, "portal_lime_chats", chatId), { pinnedBy: pinned ? arrayUnion(currentUser.uid) : arrayRemove(currentUser.uid) });
+    };
+
+    window.withdrawLimeMessageInCloud = async function (chatId, messageId) {
+      if (!currentUser || !chatId || !messageId) throw new Error("NOT_LOGGED_IN");
+      const messageRef = doc(db, "portal_lime_chats", chatId, "messages", messageId);
+      const messageSnap = await getDoc(messageRef);
+      if (!messageSnap.exists()) throw new Error("MESSAGE_NOT_FOUND");
+      const message = messageSnap.data();
+      if (message.senderUid !== currentUser.uid) throw new Error("NOT_MESSAGE_OWNER");
+      if (message.isWithdrawn) return;
+      const senderName = window.currentUserProfile?.limeName || window.currentCustomId || "ユーザー";
+      await updateDoc(messageRef, { text: "", isWithdrawn: true, withdrawnByUid: currentUser.uid, withdrawnByName: senderName, withdrawnAt: new Date().toISOString() });
+      const chatRef = doc(db, "portal_lime_chats", chatId);
+      const chatSnap = await getDoc(chatRef);
+      if (chatSnap.exists() && chatSnap.data().lastMessageAt === message.createdAt) {
+        await updateDoc(chatRef, { lastMessage: senderName + "がメッセージの送信を取り消しました" });
+      }
     };
 
     // 指定したチャットの自分の未読カウントを 0（既読）に更新し、最終既読時刻を記録
@@ -4020,7 +4044,13 @@
       }
 
       const myUid = window.currentUserUid;
-      listEl.innerHTML = limeChats.map((chat) => {
+      const orderedChats = [...limeChats].sort((a, b) => {
+        const ap = Array.isArray(a.pinnedBy) && a.pinnedBy.includes(myUid);
+        const bp = Array.isArray(b.pinnedBy) && b.pinnedBy.includes(myUid);
+        if (ap !== bp) return ap ? -1 : 1;
+        return (b.lastMessageAt || b.updatedAt || b.createdAt || "").localeCompare(a.lastMessageAt || a.updatedAt || a.createdAt || "");
+      });
+      listEl.innerHTML = orderedChats.map((chat) => {
         const info = getChatDisplayInfo(chat);
         const isSelected = chat.id === activeLimeChatId;
         const unread = window.isLimeChatRoomVisibleAndFocused && window.isLimeChatRoomVisibleAndFocused(chat.id)
@@ -4045,13 +4075,14 @@
         return `
           <button
             type="button"
+            data-chat-id="${escapeHtml(chat.id)}"
             onclick="openLimeChatRoom('${escapeHtml(chat.id)}')"
             class="w-full flex items-center gap-3 p-3 rounded-2xl transition text-left cursor-pointer ${isSelected ? "bg-lime-50 border border-lime-200" : "hover:bg-slate-50 border border-transparent"}"
           >
             ${avatarHtml}
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-2">
-                <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(info.name)}</p>
+                <p class="text-sm font-bold text-slate-900 truncate">${Array.isArray(chat.pinnedBy) && chat.pinnedBy.includes(myUid) ? "📌 " : ""}${escapeHtml(info.name)}</p>
                 <span class="text-[11px] text-slate-400 shrink-0">${escapeHtml(timeText)}</span>
               </div>
               <div class="flex items-center justify-between gap-2 mt-0.5">
@@ -4206,6 +4237,7 @@
         const timeStr = formatShortTime(msg.createdAt);
 
         if (isMine) {
+          if (msg.isWithdrawn) return `${dateDivider}<div class="flex justify-end"><div class="text-xs italic text-slate-500 bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-2.5" data-message-id="${escapeHtml(msg.id)}" data-message-sender="${escapeHtml(msg.senderUid || "")}">メッセージの送信を取り消しました</div></div>`;
           let readCount = 0;
           otherParticipants.forEach((uid) => {
             const readIso = lastReadMap[uid];
@@ -4219,7 +4251,7 @@
 
           return `
             ${dateDivider}
-            <div class="flex items-end justify-end gap-1.5">
+            <div class="flex items-end justify-end gap-1.5" data-message-id="${escapeHtml(msg.id)}" data-message-sender="${escapeHtml(msg.senderUid || "")}">
               <div class="flex flex-col items-end text-[10px] text-slate-500 leading-tight shrink-0 mb-0.5">
                 ${readLabel ? `<span class="font-semibold text-slate-600">${escapeHtml(readLabel)}</span>` : ""}
                 <span>${escapeHtml(timeStr)}</span>
@@ -4232,9 +4264,10 @@
         } else {
           const sender = profiles[msg.senderUid] || {};
           const senderName = sender.limeName || sender.customId || "ユーザー";
+          if (msg.isWithdrawn) return `${dateDivider}<div class="flex items-start gap-2.5" data-message-id="${escapeHtml(msg.id)}" data-message-sender="${escapeHtml(msg.senderUid || "")}"><div class="w-9 h-9 rounded-full bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-xs font-bold text-lime-700 shrink-0">${renderAvatarInner(sender.avatarDataUrl, senderName)}</div><div class="text-xs italic text-slate-500 bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-2.5">${escapeHtml(msg.withdrawnByName || senderName)}がメッセージの送信を取り消しました</div></div>`;
           return `
             ${dateDivider}
-            <div class="flex items-start gap-2.5">
+            <div class="flex items-start gap-2.5" data-message-id="${escapeHtml(msg.id)}" data-message-sender="${escapeHtml(msg.senderUid || "")}">
               <div class="w-9 h-9 rounded-full bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-xs font-bold text-lime-700 shrink-0 shadow-sm mt-0.5">
                 ${renderAvatarInner(sender.avatarDataUrl, senderName)}
               </div>
@@ -4271,6 +4304,32 @@
       }
     }
 
+    let limeContextMenuEl = null;
+    function closeLimeContextMenu() { if (limeContextMenuEl) { limeContextMenuEl.remove(); limeContextMenuEl = null; } }
+    function showLimeContextMenu(event, items) {
+      event.preventDefault(); closeLimeContextMenu();
+      const menu = document.createElement("div");
+      menu.className = "fixed z-[100] min-w-[168px] bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 text-sm";
+      menu.style.left = Math.min(event.clientX, window.innerWidth - 184) + "px";
+      menu.style.top = Math.min(event.clientY, window.innerHeight - (items.length * 42 + 16)) + "px";
+      items.forEach((item) => { const button = document.createElement("button"); button.type = "button"; button.className = "w-full text-left px-3 py-2.5 rounded-lg hover:bg-slate-100 text-slate-800" + (item.danger ? " text-rose-600 hover:bg-rose-50" : ""); button.textContent = item.label; button.addEventListener("click", async () => { closeLimeContextMenu(); await item.action(); }); menu.appendChild(button); });
+      document.body.appendChild(menu); limeContextMenuEl = menu;
+      setTimeout(() => document.addEventListener("click", closeLimeContextMenu, { once: true }), 0);
+    }
+    function setupLimeContextMenus() {
+      document.getElementById("limeChatList")?.addEventListener("contextmenu", (event) => {
+        const row = event.target.closest("[data-chat-id]"); if (!row) return;
+        const chat = limeChats.find((c) => c.id === row.dataset.chatId); if (!chat) return;
+        const pinned = Array.isArray(chat.pinnedBy) && chat.pinnedBy.includes(window.currentUserUid);
+        showLimeContextMenu(event, [{ label: pinned ? "ピン留めを解除" : "📌 ピン留め", action: async () => { try { await window.setLimeChatPinnedInCloud(chat.id, !pinned); showToast(pinned ? "ピン留めを解除しました" : "トークをピン留めしました"); } catch (err) { console.error(err); showToast("ピン留めの更新に失敗しました"); } } }]);
+      });
+      document.getElementById("limeMessagesArea")?.addEventListener("contextmenu", (event) => {
+        const row = event.target.closest("[data-message-id]"); if (!row || row.dataset.messageSender !== window.currentUserUid) return;
+        const msg = activeLimeMessages.find((m) => m.id === row.dataset.messageId); if (!msg || msg.isWithdrawn) return;
+        showLimeContextMenu(event, [{ label: "送信取り消し", danger: true, action: async () => { try { await window.withdrawLimeMessageInCloud(activeLimeChatId, msg.id); showToast("メッセージの送信を取り消しました"); } catch (err) { console.error(err); showToast("送信取り消しに失敗しました（Firestoreの更新権限を確認してください）"); } } }]);
+      });
+    }
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape") closeLimeContextMenu(); });
     // LIME 新規作成モーダル（チャット / グループ）
     function openLimeNewTalkModal(defaultMode = "chat") {
       selectedNewGroupMembers.clear();
@@ -5114,6 +5173,7 @@
       setupLongPressDetection();
       setupCropCanvasInteraction();
       updateNotificationPermissionUI();
+      setupLimeContextMenus();
     });
   </script>
 </body>
