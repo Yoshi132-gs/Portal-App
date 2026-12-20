@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.4.8</title>
+  <title>Portal App v1.4.9</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2108,9 +2108,8 @@
 
       const chatRef = doc(db, "portal_lime_chats", chatId);
       const chatSnap = await getDoc(chatRef);
-      const participants = chatSnap.exists() && Array.isArray(chatSnap.data().participants)
-        ? chatSnap.data().participants
-        : [currentUser.uid];
+      const chatData = chatSnap.exists() ? chatSnap.data() : {};
+      const participants = Array.isArray(chatData.participants) ? chatData.participants : [currentUser.uid];
 
       const updates = {
         lastMessage: trimmed,
@@ -2119,11 +2118,11 @@
         [`unreadCounts.${currentUser.uid}`]: 0,
         [`lastReadAt.${currentUser.uid}`]: nowIso
       };
-      participants.forEach((uid) => {
-        if (uid !== currentUser.uid) {
-          updates[`unreadCounts.${uid}`] = increment(1);
-        }
-      });
+      if (chatData.type !== 'memo') {
+        participants.forEach((uid) => {
+          if (uid !== currentUser.uid) updates[`unreadCounts.${uid}`] = increment(1);
+        });
+      }
 
       await updateDoc(chatRef, updates);
     };
@@ -2296,6 +2295,16 @@
       await signOut(auth);
     };
 
+    // ユーザーごとの専用メモチャットを作成（UID固定IDで重複作成を防止）
+    async function ensureLimeMemoChat(user) {
+      if (!user) return;
+      const memoRef = doc(db, 'portal_lime_chats', 'memo_' + user.uid);
+      const memoSnap = await getDoc(memoRef);
+      if (memoSnap.exists()) return;
+      const profile = { uid: user.uid, customId: window.currentCustomId || 'user', limeName: window.currentUserProfile?.limeName || window.currentCustomId || 'user', avatarDataUrl: window.currentUserProfile?.avatarDataUrl || '' };
+      const nowIso = new Date().toISOString();
+      await setDoc(memoRef, { type: 'memo', ownerUid: user.uid, participants: [user.uid], participantProfiles: { [user.uid]: profile }, unreadCounts: { [user.uid]: 0 }, lastMessage: '', lastMessageAt: nowIso, createdAt: nowIso, updatedAt: nowIso });
+    }
     // 認証状態の監視
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
@@ -2364,6 +2373,7 @@
           stopInboxListener();
         }
 
+        try { await ensureLimeMemoChat(user); } catch (err) { console.error('メモチャット作成エラー:', err); }
         startLimeChatsListener(user.uid);
         if (window.updateAuthUI) {
           window.updateAuthUI(true, cleanId, window.currentUserRole);
@@ -2396,7 +2406,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.4.8';
+    const APP_VERSION = 'v1.4.9';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -3802,7 +3812,8 @@
     }
 
     function getChatDisplayInfo(chat) {
-      if (!chat) return { name: "トーク", subId: "", avatarUrl: "", isGroup: false };
+      if (!chat) return { name: 'トーク', subId: '', avatarUrl: '', isGroup: false, isMemo: false };
+      if (chat.type === 'memo') return { name: 'メモ', subId: '自分専用', avatarUrl: '', isGroup: false, isMemo: true };
       if (chat.type === "group") {
         const count = Array.isArray(chat.participants) ? chat.participants.length : 0;
         return {
@@ -4019,7 +4030,9 @@
             : 0);
         const timeText = formatShortTime(chat.lastMessageAt || chat.updatedAt);
 
-        const avatarHtml = info.isGroup
+        const avatarHtml = info.isMemo
+          ? '<div class="w-12 h-12 rounded-full bg-amber-100 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0 shadow-sm">📝</div>'
+          : info.isGroup
           ? `<div class="w-12 h-12 rounded-full bg-lime-500 text-white flex items-center justify-center shrink-0 shadow-sm">
                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                  <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
