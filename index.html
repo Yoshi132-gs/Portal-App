@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.7.4</title>
+  <title>Portal App v1.7.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2479,7 +2479,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.7.4';
+    const APP_VERSION = 'v1.7.5';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -4874,6 +4874,95 @@
         tabLogin?.classList.remove("text-slate-400");
         if (submitBtn) submitBtn.textContent = "ログインする";
       }
+      updateLoginLockoutUI();
+    }
+
+    // ログイン失敗時の端末単位クールダウン（サーバー側の認証制限を置き換えるものではない）
+    const LOGIN_LOCKOUT_STORAGE_PREFIX = "portal_login_lockout_v1:";
+    const LOGIN_MAX_FAILURES = 5;
+    const LOGIN_LOCKOUT_DURATION_MS = 5 * 60 * 1000;
+    let loginLockoutTimer = null;
+
+    function getLoginLockoutStorageKey(rawId) {
+      const cleanId = normalizeCustomId(rawId).toLowerCase();
+      return cleanId ? LOGIN_LOCKOUT_STORAGE_PREFIX + cleanId : "";
+    }
+
+    function readLoginLockout(rawId) {
+      const key = getLoginLockoutStorageKey(rawId);
+      if (!key) return { failures: 0, lockedUntil: 0 };
+      try {
+        const state = JSON.parse(localStorage.getItem(key) || "null");
+        if (!state || typeof state !== "object") return { failures: 0, lockedUntil: 0 };
+        const failures = Number.isFinite(Number(state.failures)) ? Math.max(0, Math.floor(Number(state.failures))) : 0;
+        const lockedUntil = Number.isFinite(Number(state.lockedUntil)) ? Math.max(0, Number(state.lockedUntil)) : 0;
+        if (lockedUntil && lockedUntil <= Date.now()) {
+          localStorage.removeItem(key);
+          return { failures: 0, lockedUntil: 0 };
+        }
+        return { failures, lockedUntil };
+      } catch (_) {
+        return { failures: 0, lockedUntil: 0 };
+      }
+    }
+
+    function writeLoginLockout(rawId, state) {
+      const key = getLoginLockoutStorageKey(rawId);
+      if (!key) return;
+      try { localStorage.setItem(key, JSON.stringify(state)); } catch (_) {}
+    }
+
+    function recordLoginFailure(rawId) {
+      const state = readLoginLockout(rawId);
+      if (state.lockedUntil > Date.now()) return state;
+      const failures = state.failures + 1;
+      const next = failures >= LOGIN_MAX_FAILURES
+        ? { failures: LOGIN_MAX_FAILURES, lockedUntil: Date.now() + LOGIN_LOCKOUT_DURATION_MS }
+        : { failures, lockedUntil: 0 };
+      writeLoginLockout(rawId, next);
+      return next;
+    }
+
+    function clearLoginFailures(rawId) {
+      const key = getLoginLockoutStorageKey(rawId);
+      if (key) {
+        try { localStorage.removeItem(key); } catch (_) {}
+      }
+    }
+
+    function formatLoginLockoutTime(milliseconds) {
+      const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
+      return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+    }
+
+    function updateLoginLockoutUI() {
+      if (loginLockoutTimer) {
+        clearInterval(loginLockoutTimer);
+        loginLockoutTimer = null;
+      }
+      const idInput = document.getElementById("authCustomIdInput");
+      const errEl = document.getElementById("authErrorMsg");
+      const submitBtn = document.getElementById("authSubmitBtn");
+      if (authMode !== "login" || !idInput?.value.trim()) return;
+
+      const state = readLoginLockout(idInput.value);
+      const remaining = state.lockedUntil - Date.now();
+      if (remaining > 0) {
+        if (errEl) {
+          errEl.textContent = "ログイン失敗が続いたため一時的に制限されています。再試行まで " + formatLoginLockoutTime(remaining);
+          errEl.classList.remove("hidden");
+        }
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = "再試行まで " + formatLoginLockoutTime(remaining);
+        }
+        loginLockoutTimer = setInterval(updateLoginLockoutUI, 1000);
+      } else if (!submitBtn?.dataset.authSubmitting) {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "ログインする";
+        }
+      }
     }
 
     async function handleAuthSubmit(event) {
@@ -4887,6 +4976,14 @@
       const rawId = (idInput?.value || "").trim();
       const password = passInput?.value || "";
 
+      if (authMode === "login") {
+        const lockout = readLoginLockout(rawId);
+        if (lockout.lockedUntil > Date.now()) {
+          updateLoginLockoutUI();
+          return;
+        }
+      }
+
       if (!rawId || password.length < 6) {
         if (errEl) {
           errEl.textContent = "専用ID（3〜24文字の英数字）と6文字以上のパスワードを入力してください。";
@@ -4896,12 +4993,14 @@
       }
 
       if (submitBtn) {
+        submitBtn.dataset.authSubmitting = "true";
         submitBtn.disabled = true;
         submitBtn.textContent = authMode === "register" ? "登録中..." : "ログイン中...";
       }
 
       try {
         await window.firebaseAuthAction(authMode, rawId, password);
+        if (authMode === "login") clearLoginFailures(rawId);
         if (idInput) idInput.value = "";
         if (passInput) passInput.value = "";
         closeAuthModal();
@@ -4915,6 +5014,20 @@
           msg = "この専用IDはすでに登録されています。";
         } else if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
           msg = "専用IDまたはパスワードが正しくありません。";
+          if (authMode === "login") {
+            const state = recordLoginFailure(rawId);
+            if (state.lockedUntil > Date.now()) {
+              updateLoginLockoutUI();
+              return;
+            }
+            msg += "（あと" + Math.max(0, LOGIN_MAX_FAILURES - state.failures) + "回失敗すると5分間ログインできません）";
+          }
+        } else if (err.code === "auth/too-many-requests" && authMode === "login") {
+          const state = readLoginLockout(rawId);
+          const next = { failures: LOGIN_MAX_FAILURES, lockedUntil: Math.max(state.lockedUntil, Date.now() + LOGIN_LOCKOUT_DURATION_MS) };
+          writeLoginLockout(rawId, next);
+          updateLoginLockoutUI();
+          return;
         } else if (err.code === "auth/weak-password") {
           msg = "パスワードは6文字以上で設定してください。";
         } else if (err.code) {
@@ -4926,9 +5039,11 @@
         }
       } finally {
         if (submitBtn) {
+          delete submitBtn.dataset.authSubmitting;
           submitBtn.disabled = false;
           submitBtn.textContent = authMode === "register" ? "新規登録する" : "ログインする";
         }
+        updateLoginLockoutUI();
       }
     }
 
