@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.7.1</title>
+  <title>Portal App v1.7.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2468,7 +2468,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.7.1';
+    const APP_VERSION = 'v1.7.2';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -4346,9 +4346,7 @@
                 ${readLabel ? `<span class="font-semibold text-slate-600">${escapeHtml(readLabel)}</span>` : ""}
                 <span>${escapeHtml(timeStr)}</span>
               </div>
-              <div class="max-w-[75%] bg-[#84cc16] text-slate-950 font-medium text-sm px-3.5 py-2.5 rounded-2xl rounded-tr-sm shadow-sm break-words whitespace-pre-line">
-                ${escapeHtml(msg.text)}
-              </div>
+              <div class="max-w-[75%] bg-[#84cc16] text-slate-950 font-medium text-sm px-3.5 py-2.5 rounded-2xl rounded-tr-sm shadow-sm break-words whitespace-pre-line">${escapeHtml(msg.text)}</div>
             </div>
           `;
         } else {
@@ -4363,9 +4361,7 @@
               <div class="min-w-0 max-w-[75%]">
                 ${chat && chat.type === "group" ? `<p class="text-[11px] font-semibold text-slate-600 mb-0.5 ml-1">${escapeHtml(senderName)}</p>` : ""}
                 <div class="flex items-end gap-1.5">
-                  <div class="bg-white text-slate-900 text-sm px-3.5 py-2.5 rounded-2xl rounded-tl-sm shadow-sm border border-slate-100 break-words whitespace-pre-line">
-                    ${escapeHtml(msg.text)}
-                  </div>
+                  <div class="bg-white text-slate-900 text-sm px-3.5 py-2.5 rounded-2xl rounded-tl-sm shadow-sm border border-slate-100 break-words whitespace-pre-line">${escapeHtml(msg.text)}</div>
                   <span class="text-[10px] text-slate-500 shrink-0 mb-0.5">${escapeHtml(timeStr)}</span>
                 </div>
               </div>
