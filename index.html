@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.6.8</title>
+  <title>Portal App v1.6.9</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -998,7 +998,8 @@
                 autocomplete="off"
                 placeholder="メッセージを入力..."
                 onkeydown="if(event.key === 'Enter' && !event.shiftKey){event.preventDefault();this.form.requestSubmit();}"
-                class="flex-1 min-w-0 min-h-[40px] max-h-32 resize-y bg-slate-100 border border-slate-200 rounded-2xl px-4 py-2.5 text-sm text-slate-900 focus:outline-none focus:border-lime-500 focus:bg-white"
+                oninput="resizeLimeMessageInput(this)"
+                class="flex-1 min-w-0 h-[40px] max-h-[100px] resize-none overflow-y-hidden bg-slate-100 border border-slate-200 rounded-2xl px-4 py-2.5 text-sm leading-5 text-slate-900 focus:outline-none focus:border-lime-500 focus:bg-white"
               ></textarea>
               <button
                 id="limeSendBtn"
@@ -2467,7 +2468,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.6.8';
+    const APP_VERSION = 'v1.6.9';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -4362,7 +4363,7 @@
               <div class="min-w-0 max-w-[75%]">
                 ${chat && chat.type === "group" ? `<p class="text-[11px] font-semibold text-slate-600 mb-0.5 ml-1">${escapeHtml(senderName)}</p>` : ""}
                 <div class="flex items-end gap-1.5">
-                  <div class="bg-white text-slate-900 text-sm px-3.5 py-2.5 rounded-2xl rounded-tl-sm shadow-sm border border-slate-100 break-words">
+                  <div class="bg-white text-slate-900 text-sm px-3.5 py-2.5 rounded-2xl rounded-tl-sm shadow-sm border border-slate-100 break-words whitespace-pre-wrap">
                     ${escapeHtml(msg.text)}
                   </div>
                   <span class="text-[10px] text-slate-500 shrink-0 mb-0.5">${escapeHtml(timeStr)}</span>
@@ -4376,16 +4377,26 @@
       area.scrollTop = area.scrollHeight;
     }
 
+    function resizeLimeMessageInput(input) {
+      if (!input) return;
+      input.style.height = "40px";
+      const maxHeight = 100;
+      const nextHeight = Math.min(input.scrollHeight, maxHeight);
+      input.style.height = nextHeight + "px";
+      input.style.overflowY = input.scrollHeight > maxHeight ? "auto" : "hidden";
+    }
+
     async function handleSendLimeMessage(event) {
       event.preventDefault();
       if (!activeLimeChatId) return;
       const input = document.getElementById("limeMessageInput");
-      const text = (input?.value || "").trim();
-      if (!text) return;
+      const messageText = input?.value || "";
+      if (!messageText.trim()) return;
 
       input.value = "";
+      resizeLimeMessageInput(input);
       try {
-        await window.sendLimeMessageToCloud(activeLimeChatId, text);
+        await window.sendLimeMessageToCloud(activeLimeChatId, messageText);
       } catch (err) {
         console.error("送信エラー:", err);
         showToast("メッセージの送信に失敗しました");
