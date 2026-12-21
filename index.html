@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.5.0</title>
+  <title>Portal App v1.5.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2430,7 +2430,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.5.0';
+    const APP_VERSION = 'v1.5.1';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -4236,8 +4236,9 @@
         const isMine = msg.senderUid === myUid;
         const timeStr = formatShortTime(msg.createdAt);
 
+        if (msg.isWithdrawn) return `${dateDivider}<div class="flex justify-center py-1" data-message-id="${escapeHtml(msg.id)}" data-message-sender="${escapeHtml(msg.senderUid || "")}"><span class="text-xs italic text-slate-500 bg-slate-100/90 border border-slate-200 rounded-full px-3.5 py-2">メッセージの送信を取り消しました</span></div>`;
+
         if (isMine) {
-          if (msg.isWithdrawn) return `${dateDivider}<div class="flex justify-end"><div class="text-xs italic text-slate-500 bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-2.5" data-message-id="${escapeHtml(msg.id)}" data-message-sender="${escapeHtml(msg.senderUid || "")}">メッセージの送信を取り消しました</div></div>`;
           let readCount = 0;
           otherParticipants.forEach((uid) => {
             const readIso = lastReadMap[uid];
@@ -4264,7 +4265,6 @@
         } else {
           const sender = profiles[msg.senderUid] || {};
           const senderName = sender.limeName || sender.customId || "ユーザー";
-          if (msg.isWithdrawn) return `${dateDivider}<div class="flex items-start gap-2.5" data-message-id="${escapeHtml(msg.id)}" data-message-sender="${escapeHtml(msg.senderUid || "")}"><div class="w-9 h-9 rounded-full bg-white border border-slate-200 overflow-hidden flex items-center justify-center text-xs font-bold text-lime-700 shrink-0">${renderAvatarInner(sender.avatarDataUrl, senderName)}</div><div class="text-xs italic text-slate-500 bg-slate-100 border border-slate-200 rounded-2xl px-3.5 py-2.5">${escapeHtml(msg.withdrawnByName || senderName)}がメッセージの送信を取り消しました</div></div>`;
           return `
             ${dateDivider}
             <div class="flex items-start gap-2.5" data-message-id="${escapeHtml(msg.id)}" data-message-sender="${escapeHtml(msg.senderUid || "")}">
