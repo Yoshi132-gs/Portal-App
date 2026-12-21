@@ -332,7 +332,67 @@ function closeUploadDialog(){
  if(dialog) dialog.classList.add('hidden');
 }
 async function resizeCoverImage(file){if(!file||!file.type.startsWith('image/'))throw new Error('画像ファイルを選択してください');const bitmap=await createImageBitmap(file);const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');const scale=Math.max(512/bitmap.width,512/bitmap.height);const w=bitmap.width*scale,h=bitmap.height*scale;ctx.drawImage(bitmap,(512-w)/2,(512-h)/2,w,h);bitmap.close();return canvas.toDataURL('image/jpeg',0.82)}
-async function extractMp3Cover(file){try{const buffer=await file.slice(0,Math.min(file.size,12*1024*1024)).arrayBuffer();const bytes=new Uint8Array(buffer);if(bytes.length<10||String.fromCharCode(...bytes.slice(0,3))!=='ID3')return '';const version=bytes[3];const size=((bytes[6]&127)<<21)|((bytes[7]&127)<<14)|((bytes[8]&127)<<7)|(bytes[9]&127);let pos=10,end=Math.min(bytes.length,10+size);while(pos+10<=end){const id=String.fromCharCode(...bytes.slice(pos,pos+4));let len=version===4?((bytes[pos+4]&127)<<21)|((bytes[pos+5]&127)<<14)|((bytes[pos+6]&127)<<7)|(bytes[pos+7]&127):((bytes[pos+4]<<24)|(bytes[pos+5]<<16)|(bytes[pos+6]<<8)|bytes[pos+7]);if(!id.trim()||len<=0||pos+10+len>end)break;if(id==='APIC'){let q=pos+10;const enc=bytes[q++];while(q<pos+10+len&&bytes[q]!==0)q++;q++;q++;if(enc===1||enc===2){while(q+1<pos+10+len&&(bytes[q]!==0||bytes[q+1]!==0))q+=2;q+=2}else{while(q<pos+10+len&&bytes[q]!==0)q++;q++}if(q<pos+10+len){const blob=new Blob([bytes.slice(q,pos+10+len)]);const f=new File([blob],'embedded-cover',{type:blob.type||'image/jpeg'});return await resizeCoverImage(f)}}pos+=10+len}return ''}catch(e){console.warn('MP3 embedded artwork extraction failed',e);return ''}}
+async function extractMp3Cover(file){
+ try{
+  const buffer=await file.slice(0,Math.min(file.size,32*1024*1024)).arrayBuffer();
+  const bytes=new Uint8Array(buffer);
+  if(bytes.length<10||String.fromCharCode(bytes[0],bytes[1],bytes[2])!=='ID3')return '';
+  const version=bytes[3];
+  if(version!==3&&version!==4)return '';
+  const tagSize=((bytes[6]&127)<<21)|((bytes[7]&127)<<14)|((bytes[8]&127)<<7)|(bytes[9]&127);
+  let pos=10;
+  if((bytes[5]&0x40)!==0){
+   if(pos+4>bytes.length)return '';
+   const extSize=version===4
+    ? ((bytes[pos]&127)<<21)|((bytes[pos+1]&127)<<14)|((bytes[pos+2]&127)<<7)|(bytes[pos+3]&127)
+    : ((bytes[pos]<<24)|(bytes[pos+1]<<16)|(bytes[pos+2]<<8)|bytes[pos+3]);
+   pos+=4+extSize;
+  }
+  const end=Math.min(bytes.length,10+tagSize);
+  while(pos+10<=end){
+   const id=String.fromCharCode(bytes[pos],bytes[pos+1],bytes[pos+2],bytes[pos+3]);
+   if(!/^[A-Z0-9]{4}$/.test(id))break;
+   const len=version===4
+    ? ((bytes[pos+4]&127)<<21)|((bytes[pos+5]&127)<<14)|((bytes[pos+6]&127)<<7)|(bytes[pos+7]&127)
+    : ((bytes[pos+4]<<24)|(bytes[pos+5]<<16)|(bytes[pos+6]<<8)|bytes[pos+7]);
+   const frameStart=pos+10,frameEnd=frameStart+len;
+   if(len<=0||frameEnd>end)break;
+   if(id==='APIC'){
+    let q=frameStart;
+    const encoding=bytes[q++];
+    let mimeEnd=q;
+    while(mimeEnd<frameEnd&&bytes[mimeEnd]!==0)mimeEnd++;
+    let mime=String.fromCharCode(...bytes.slice(q,mimeEnd)).toLowerCase();
+    q=mimeEnd+1;
+    if(q>=frameEnd)break;
+    q++; // picture type
+    if(encoding===1||encoding===2){
+     while(q+1<frameEnd&&(bytes[q]!==0||bytes[q+1]!==0))q+=2;
+     q+=2;
+    }else{
+     while(q<frameEnd&&bytes[q]!==0)q++;
+     q++;
+    }
+    if(q>=frameEnd)break;
+    const imageBytes=bytes.slice(q,frameEnd);
+    if(imageBytes.length<8)break;
+    let detected=mime.startsWith('image/')?mime:'';
+    if(imageBytes[0]===0xFF&&imageBytes[1]===0xD8)detected='image/jpeg';
+    else if(imageBytes[0]===0x89&&imageBytes[1]===0x50&&imageBytes[2]===0x4E&&imageBytes[3]===0x47)detected='image/png';
+    else if(String.fromCharCode(...imageBytes.slice(0,4))==='RIFF'&&String.fromCharCode(...imageBytes.slice(8,12))==='WEBP')detected='image/webp';
+    else if(String.fromCharCode(...imageBytes.slice(0,3))==='GIF')detected='image/gif';
+    if(!detected)return '';
+    const imageBlob=new Blob([imageBytes],{type:detected});
+    return await resizeCoverImage(imageBlob);
+   }
+   pos=frameEnd;
+  }
+  return '';
+ }catch(e){
+  console.warn('MP3 embedded artwork extraction failed:',e);
+  return '';
+ }
+}
 function getUploadMime(file){
  const ext=(file.name.split('.').pop()||'').toLowerCase();
  const byExt={mp3:'audio/mpeg',m4a:'audio/mp4',mp4:'audio/mp4',aac:'audio/aac',wav:'audio/wav',ogg:'audio/ogg',flac:'audio/flac',opus:'audio/opus'};
@@ -360,6 +420,10 @@ async function submitMusicUpload(){
  }
  submit.disabled=true;submit.textContent='準備中…';status.textContent='アップロード先を準備しています…';
  try{
+  status.textContent='MP3内のジャケット画像を確認しています…';
+  let coverDataUrl='';
+  if(/\\.mp3$/i.test(file.name)||contentType==='audio/mpeg') coverDataUrl=await extractMp3Cover(file);
+  if(!coverDataUrl&&manualCover) coverDataUrl=await resizeCoverImage(manualCover);
   const token=await parent.getPortalMusicIdToken();
   const signResponse=await fetch(PORTAL_MUSIC_API+'/api/upload-url',{
    method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
@@ -372,7 +436,7 @@ async function submitMusicUpload(){
   if(!putResponse.ok) throw new Error('DBBYTE_UPLOAD_FAILED_'+putResponse.status);
   status.textContent='曲情報を保存しています…';
   const saved=await parent.createPortalMusicTrack({
-   title,artist,album,storageKey:signData.key,contentType,size:file.size,durationSeconds:0,coverDataUrl:''
+   title,artist,album,storageKey:signData.key,contentType,size:file.size,durationSeconds:0,coverDataUrl
   });
   if(!saved||!saved.id) throw new Error('曲情報の保存結果を確認できませんでした');
   tracks=[saved,...tracks.filter(t=>String(t.id)!==String(saved.id))];
