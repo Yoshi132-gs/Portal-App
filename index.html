@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.7.5</title>
+  <title>Portal App v1.7.6</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2479,7 +2479,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.7.5';
+    const APP_VERSION = 'v1.7.6';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -2730,8 +2730,10 @@
     function getAllAppsMap() {
       const map = { ...BUILTIN_APPS };
       dynamicApps.forEach((app) => {
+        // customHtmlIconは生HTMLとして描画されるため、Firestore由来の動的アプリでは使わせない。
+        const { customHtmlIcon, ...dynamicApp } = app;
         map[app.id] = {
-          ...app,
+          ...dynamicApp,
           isBuiltIn: false,
           type: "external"
         };
@@ -2980,7 +2982,7 @@
           if (app.iconImage) {
             iconBox.style.background = "#1e293b";
             iconBox.innerHTML = `<img src="${escapeHtml(app.iconImage)}" alt="${escapeHtml(app.name)}" class="w-full h-full object-cover" />`;
-          } else if (app.customHtmlIcon) {
+          } else if (app.isBuiltIn && app.customHtmlIcon) {
             iconBox.style.background = app.gradient || "linear-gradient(135deg, #84cc16 0%, #4d7c0f 100%)";
             iconBox.innerHTML = app.customHtmlIcon;
           } else {
