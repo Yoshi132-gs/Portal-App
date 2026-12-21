@@ -11,6 +11,7 @@ match /portal_music_tracks/{trackId} {
       "title",
       "artist",
       "album",
+      "description",
       "storageKey",
       "contentType",
       "size",
@@ -28,6 +29,11 @@ match /portal_music_tracks/{trackId} {
     && request.resource.data.artist.size() <= 120
     && request.resource.data.album is string
     && request.resource.data.album.size() <= 120
+    && (!("description" in request.resource.data)
+      || (request.resource.data.description is string
+        && request.resource.data.description.size() <= 240))
+    && request.resource.data.contentType is string
+    && request.resource.data.contentType.matches('^audio/[A-Za-z0-9.+-]{1,50}$')
     && request.resource.data.storageKey is string
     && request.resource.data.storageKey.matches('^tracks/' + request.auth.uid + '/[A-Za-z0-9._-]{1,180}$')
     && request.resource.data.coverDataUrl is string
@@ -41,13 +47,13 @@ match /portal_music_tracks/{trackId} {
     && request.resource.data.ownerName.size() <= 80
     && request.resource.data.createdAt is string;
 
-  // Uploader can edit title, artist, album, and cover artwork only.
+  // Uploader can edit title, artist, album, description, and cover artwork only.
   allow update: if isSignedIn()
     && resource.data.ownerUid == request.auth.uid
     && request.resource.data.ownerUid == resource.data.ownerUid
     && request.resource.data.storageKey == resource.data.storageKey
     && request.resource.data.diff(resource.data).affectedKeys()
-      .hasOnly(["title", "artist", "album", "coverDataUrl", "updatedAt"])
+      .hasOnly(["title", "artist", "album", "description", "coverDataUrl", "updatedAt"])
     && request.resource.data.title is string
     && request.resource.data.title.size() > 0
     && request.resource.data.title.size() <= 120
@@ -56,6 +62,9 @@ match /portal_music_tracks/{trackId} {
     && request.resource.data.artist.size() <= 120
     && request.resource.data.album is string
     && request.resource.data.album.size() <= 120
+    && (!("description" in request.resource.data)
+      || (request.resource.data.description is string
+        && request.resource.data.description.size() <= 240))
     && request.resource.data.coverDataUrl is string
     && request.resource.data.coverDataUrl.size() <= 900000
     && request.resource.data.updatedAt is string;
