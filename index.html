@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.5.2</title>
+  <title>Portal App v1.6.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -107,6 +107,24 @@
       opacity: 1;
       pointer-events: auto;
     }
+    #musicFrame {
+      position: fixed; inset: 0; z-index: 39; width: 100%; height: 100%;
+      border: 0; background: #090d0b; visibility: hidden; pointer-events: none;
+    }
+    #musicFrame.music-visible { visibility: visible; pointer-events: auto; }
+    #appFrame.app-frame-hidden { visibility: hidden; }
+    #musicMiniPlayer {
+      position: fixed; z-index: 80; top: max(8px, env(safe-area-inset-top));
+      left: 50%; transform: translateX(-50%); width: min(290px, calc(100% - 110px));
+      min-height: 42px; display: none; align-items: center; gap: 9px;
+      padding: 6px 10px; border: 1px solid rgba(255,255,255,.18);
+      border-radius: 22px; background: rgba(12,16,24,.94);
+      box-shadow: 0 8px 24px rgba(0,0,0,.35); backdrop-filter: blur(18px);
+      color: white;
+    }
+    #musicMiniPlayer.visible { display: flex; }
+    #musicMiniCover { width: 29px; height: 29px; flex: none; border-radius: 8px; object-fit: cover; background: #26372c; }
+    #musicMiniPlay { width: 28px; height: 28px; flex: none; border-radius: 50%; background: #55e58a; color: #07110a; font-weight: 800; }
 
     /* 下部編集パネルのスライドイン */
     #editControlBar {
@@ -507,9 +525,12 @@
           class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 text-xs sm:text-sm font-medium px-3.5 py-2 rounded-xl transition cursor-pointer shrink-0"
         >
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18 6L6 18M6 6l12 12" />
           </svg>
-          <span>ホーム</span>
+          <span>閉じる</span>
+        </button>
+        <button id="viewerHomeBtn" type="button" onclick="returnHomeKeepMusic()" class="hidden items-center gap-1 bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-100 text-xs sm:text-sm font-medium px-3 py-2 rounded-xl transition cursor-pointer shrink-0">
+          <span>‹ ホーム</span>
         </button>
         <span id="viewerTitle" class="text-sm sm:text-base font-bold text-white truncate">App Name</span>
       </div>
@@ -565,6 +586,15 @@
       ></iframe>
     </div>
   </div>
+  <iframe id="musicFrame" src="about:blank" title="Portal Music background player" allow="autoplay"></iframe>
+  <div id="musicMiniPlayer" aria-live="polite">
+    <img id="musicMiniCover" alt="" src="" class="hidden">
+    <div class="min-w-0 flex-1">
+      <div id="musicMiniTitle" class="text-[11px] font-semibold truncate">Portal Music</div>
+      <div id="musicMiniArtist" class="text-[9px] text-slate-400 truncate">再生中</div>
+    </div>
+    <button id="musicMiniPlay" type="button" aria-label="再生・一時停止">Ⅱ</button>
+  </div>
 
   <!-- 内蔵アプリ：「アプリ登録アプリ」フルスクリーンビューア -->
   <div id="registryAppViewer" class="app-viewer closed fixed inset-0 z-40 bg-slate-950 flex flex-col">
@@ -579,7 +609,7 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
-            <span>ホーム</span>
+            <span>閉じる</span>
           </button>
           <div>
             <h2 class="text-sm sm:text-base font-bold text-white">アプリ登録</h2>
@@ -2430,7 +2460,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.5.2';
+    const APP_VERSION = 'v1.6.0';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -2519,13 +2549,28 @@
     let isEditMode = false;
     let draggedSlotIndex = null;
     let currentViewerAppId = null;
+    let musicAppUrl = "";
+    let musicPlaybackState = "paused";
+    let musicHasTrack = false;
 
-    // Portal Music iframeから受け取った再生情報を、親ページ側のMedia Sessionへ反映
+    // Portal Musicの再生情報を親ページへ同期。アプリ画面を閉じても受信する。
     window.addEventListener("message", (event) => {
-      const frame = document.getElementById("appFrame");
+      const frame = document.getElementById("musicFrame");
       const data = event.data;
       if (event.origin !== location.origin || event.source !== frame?.contentWindow ||
-          currentViewerAppId !== "portal-music" || data?.type !== "portal-music-state") return;
+          data?.type !== "portal-music-state") return;
+      musicPlaybackState = data.playbackState === "playing" ? "playing" : "paused";
+      musicHasTrack = !!data.title;
+      document.getElementById("musicMiniTitle").textContent = data.title || "Portal Music";
+      document.getElementById("musicMiniArtist").textContent = data.artist || data.album || "再生中";
+      const cover = document.getElementById("musicMiniCover");
+      const coverUrl = Array.isArray(data.artwork) && data.artwork[0]?.src ? data.artwork[0].src : "";
+      if (coverUrl) { cover.src = coverUrl; cover.classList.remove("hidden"); }
+      else { cover.removeAttribute("src"); cover.classList.add("hidden"); }
+      document.getElementById("musicMiniPlay").textContent = musicPlaybackState === "playing" ? "Ⅱ" : "▶";
+      const mini = document.getElementById("musicMiniPlayer");
+      mini.classList.toggle("visible", musicPlaybackState === "playing" && !document.getElementById("appViewer").classList.contains("open"));
+      if (!( "mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
       if (!("mediaSession" in navigator) || typeof MediaMetadata === "undefined") return;
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
@@ -3142,6 +3187,8 @@
       const extLink = document.getElementById("viewerExternalLink");
       const loader = document.getElementById("iframeLoader");
       const frame = document.getElementById("appFrame");
+      const musicFrame = document.getElementById("musicFrame");
+      const homeBtn = document.getElementById("viewerHomeBtn");
       const editBtn = document.getElementById("viewerEditAppBtn");
 
       if (titleEl) titleEl.textContent = app.name;
@@ -3160,19 +3207,30 @@
         }
       }
 
-      if (loader) loader.classList.remove("opacity-0");
-      if (frame) {
-        frame.onload = () => {
-          if (loader) loader.classList.add("opacity-0");
-          if (app.id === "portal-music") {
-            try {
-              frame.contentWindow.refreshPortalMusicAuthState?.(!!window.currentUserUid);
-            } catch (err) {
-              console.warn("Portal Music auth sync failed:", err);
-            }
+      if (app.id === "portal-music") {
+        if (homeBtn) { homeBtn.classList.remove("hidden"); homeBtn.classList.add("inline-flex"); }
+        frame?.classList.add("app-frame-hidden");
+        if (musicFrame) {
+          musicFrame.classList.add("music-visible");
+          if (musicFrame.src === "about:blank" || musicAppUrl !== (app.url || "")) {
+            musicAppUrl = app.url || "";
+            musicFrame.onload = () => {
+              try { musicFrame.contentWindow.refreshPortalMusicAuthState?.(!!window.currentUserUid); } catch (err) {}
+            };
+            musicFrame.src = musicAppUrl || "about:blank";
+          } else {
+            try { musicFrame.contentWindow.refreshPortalMusicAuthState?.(!!window.currentUserUid); } catch (err) {}
           }
-        };
-        frame.src = app.url || "about:blank";
+        }
+      } else {
+        if (homeBtn) { homeBtn.classList.add("hidden"); homeBtn.classList.remove("inline-flex"); }
+        musicFrame?.classList.remove("music-visible");
+        frame?.classList.remove("app-frame-hidden");
+        if (loader) loader.classList.remove("opacity-0");
+        if (frame) {
+          frame.onload = () => { if (loader) loader.classList.add("opacity-0"); };
+          frame.src = app.url || "about:blank";
+        }
       }
 
       if (viewer) {
@@ -3184,14 +3242,31 @@
     function closeApp() {
       const viewer = document.getElementById("appViewer");
       const frame = document.getElementById("appFrame");
-      if (viewer) {
-        viewer.classList.remove("open");
-        viewer.classList.add("closed");
-      }
+      const musicFrame = document.getElementById("musicFrame");
+      const wasMusic = currentViewerAppId === "portal-music";
+      viewer?.classList.remove("open");
+      viewer?.classList.add("closed");
       currentViewerAppId = null;
-      setTimeout(() => {
-        if (frame) frame.src = "about:blank";
-      }, 300);
+      musicFrame?.classList.remove("music-visible");
+      document.getElementById("musicMiniPlayer")?.classList.toggle("visible", wasMusic && musicPlaybackState === "playing");
+      if (wasMusic) {
+        musicFrame.src = "about:blank";
+        musicAppUrl = "";
+        musicPlaybackState = "paused";
+        musicHasTrack = false;
+        document.getElementById("musicMiniPlayer")?.classList.remove("visible");
+      } else {
+        setTimeout(() => { if (frame) frame.src = "about:blank"; }, 300);
+      }
+    }
+
+    function returnHomeKeepMusic() {
+      const viewer = document.getElementById("appViewer");
+      viewer?.classList.remove("open");
+      viewer?.classList.add("closed");
+      currentViewerAppId = null;
+      document.getElementById("musicFrame")?.classList.remove("music-visible");
+      document.getElementById("musicMiniPlayer")?.classList.toggle("visible", musicPlaybackState === "playing" && musicHasTrack);
     }
 
     function reloadApp() {
@@ -4880,9 +4955,9 @@
       refreshUserAvatarUI();
       renderAppGrid();
       renderPublishedAppsLists();
-      const musicFrame = document.getElementById("appFrame");
+      const musicFrame = document.getElementById("musicFrame");
       try {
-        if (musicFrame?.contentWindow && currentViewerAppId === "portal-music") {
+        if (musicFrame?.contentWindow && musicAppUrl) {
           musicFrame.contentWindow.refreshPortalMusicAuthState?.(!!window.currentUserUid);
         }
       } catch (err) {
@@ -5174,6 +5249,15 @@
       setupCropCanvasInteraction();
       updateNotificationPermissionUI();
       setupLimeContextMenus();
+      document.getElementById("musicMiniPlay")?.addEventListener("click", () => {
+        const musicFrame = document.getElementById("musicFrame");
+        musicFrame?.contentWindow?.postMessage({type:"portal-music-action",action:musicPlaybackState === "playing" ? "pause" : "play"}, location.origin);
+      });
+      document.getElementById("musicMiniPlayer")?.addEventListener("click", () => {
+        if (!musicAppUrl) return;
+        const musicApp = (Object.values(BUILTIN_APPS).concat(dynamicApps)).find(app => app.id === "portal-music");
+        if (musicApp) openExternalApp(musicApp);
+      });
     });
   </script>
 </body>
