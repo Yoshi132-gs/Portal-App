@@ -75,6 +75,7 @@
  <div class="mt-8 rounded-xl bg-[#141d17] p-4"><div class="flex justify-between items-center mb-3"><span class="font-semibold text-sm">次に再生</span><button onclick="clearQueue()" class="text-xs text-slate-400">クリア</button></div><div id="queueList" class="space-y-2"></div></div>
  </div>
 </div>
+<div id="coverCropDialog" class="hidden fixed inset-0 z-[90] bg-black/85 p-4 flex items-center justify-center"><div class="w-full max-w-sm rounded-2xl border border-[#344139] bg-[#141d17] p-4"><div class="flex justify-between items-center mb-3"><h3 class="font-bold">ジャケットをトリミング</h3><button type="button" onclick="closeCoverCrop()" class="text-2xl text-slate-400">×</button></div><p class="text-xs text-slate-400 mb-3">画像をドラッグして切り取り位置を調整できます。</p><div id="cropStage" class="relative mx-auto w-full max-w-[300px] aspect-square overflow-hidden rounded-xl bg-black touch-none"><img id="cropImage" class="absolute max-w-none select-none" draggable="false"></div><label class="block text-xs text-slate-300 mt-4 mb-2">拡大・縮小</label><input id="cropZoom" type="range" min="1" max="3" step="0.01" value="1" class="w-full" oninput="drawCropImage()"><div class="flex gap-2 mt-4"><button type="button" class="pill flex-1" onclick="autoPlaceCrop()">自動配置</button><button type="button" class="pill selected flex-1" onclick="saveCoverCrop()">適用</button></div></div></div>
 <div id="modal" class="hidden fixed inset-0 z-[60] bg-black/70 p-5 flex items-center justify-center"><div class="bg-[#141d17] border border-[#344139] rounded-2xl p-5 w-full max-w-sm"><div id="modalTitle" class="font-bold mb-4"></div><div id="modalBody"></div><div class="flex justify-end gap-2 mt-5"><button id="modalCancel" onclick="closeModal()" class="pill">キャンセル</button><button id="modalOk" class="pill selected">作成</button></div></div></div>
 <div id="uploadDialog" class="hidden fixed inset-0 z-[70] bg-black/80 p-5 flex items-center justify-center">
  <div class="bg-[#141d17] border border-[#344139] rounded-2xl p-5 w-full max-w-md max-h-[90vh] overflow-y-auto">
@@ -82,7 +83,8 @@
   <p class="text-xs text-slate-400 mb-4">音声ファイルをDBByteに保存し、曲情報を登録します。最大100MB。</p>
   <label class="block text-xs text-slate-300 mb-2">音声ファイル（必須）</label>
   <input id="uploadAudioFile" type="file" accept=".mp3,.m4a,.aac,.wav,.ogg,.flac,.opus,audio/*" class="mb-4">
-  <label class="block text-xs text-slate-300 mb-2">ジャケット画像（任意・512×512に調整）</label><input id="uploadCoverFile" type="file" accept="image/*" class="mb-4"><label class="block text-xs text-slate-300 mb-2">曲名（必須）</label><input id="uploadTitle" maxlength="120" placeholder="曲名" class="mb-3">
+  <label class="block text-xs text-slate-300 mb-2">ジャケット画像（任意）</label>
+  <div class="flex items-center gap-3 mb-4"><div id="uploadCoverPreview" class="w-16 h-16 rounded-lg bg-[#26372c] grid place-items-center overflow-hidden text-2xl">♫</div><div class="min-w-0 flex-1"><input id="uploadCoverFile" type="file" accept="image/*" class="text-xs" onchange="coverFileChanged('upload')"><p class="text-[10px] text-slate-500 mt-1">画像を選択するとメニューからトリミングできます。</p></div><div class="relative"><button type="button" class="px-3 py-2 text-xl rounded-lg border border-[#344139]" onclick="toggleCoverMenu('upload')" aria-label="ジャケット画像メニュー">⋮</button><div id="uploadCoverMenu" class="hidden absolute right-0 top-full z-20 mt-1 w-32 rounded-xl border border-[#344139] bg-[#18231c] p-1 shadow-xl"><button type="button" class="block w-full text-left px-3 py-2 text-sm" onclick="cropCover('upload')">トリミング</button><button type="button" class="block w-full text-left px-3 py-2 text-sm text-red-300" onclick="removeCover('upload')">削除</button></div></div></div><label class="block text-xs text-slate-300 mb-2">曲名（必須）</label><input id="uploadTitle" maxlength="120" placeholder="曲名" class="mb-3">
   <label class="block text-xs text-slate-300 mb-2">アーティスト名（必須）</label><input id="uploadArtist" maxlength="120" placeholder="アーティスト名" class="mb-3">
   <label class="block text-xs text-slate-300 mb-2">アルバム名（任意）</label><input id="uploadAlbum" maxlength="120" placeholder="アルバム名" class="mb-4">
   <div id="uploadStatus" class="text-xs text-slate-400 mb-3" role="status" aria-live="polite">登録する音声ファイルを選択してください。</div>
@@ -90,6 +92,18 @@
  </div>
 </div>
 <script>
+let uploadCoverDataUrl='',uploadCoverRemoved=false,editCoverDataUrl=undefined,editCoverRemoved=false,cropTarget='',cropSource='',cropImageObject=null,cropScale=1,cropX=0,cropY=0,cropBase=1,cropDragging=false,cropPointer=null;
+function toggleCoverMenu(which){const id=which==='upload'?'uploadCoverMenu':'editCoverMenu';document.getElementById(id)?.classList.toggle('hidden')}
+function coverPreview(which,data){const el=document.getElementById(which==='upload'?'uploadCoverPreview':'editCoverPreview');if(!el)return;el.innerHTML=data?'<img src="'+data+'" class="w-full h-full object-cover">':'♫'}
+async function coverFileChanged(which){const input=document.getElementById(which==='upload'?'uploadCoverFile':'editTrackCover'),file=input?.files?.[0];if(!file)return;try{const data=await resizeCoverImage(file);if(which==='upload'){uploadCoverDataUrl=data;uploadCoverRemoved=false}else{editCoverDataUrl=data;editCoverRemoved=false}coverPreview(which,data)}catch(e){alert(e.message||'画像を読み込めませんでした')}}
+function removeCover(which){if(which==='upload'){uploadCoverDataUrl='';uploadCoverRemoved=true;document.getElementById('uploadCoverFile').value=''}else{editCoverDataUrl='';editCoverRemoved=true;document.getElementById('editTrackCover').value=''}coverPreview(which,'');document.getElementById(which==='upload'?'uploadCoverMenu':'editCoverMenu')?.classList.add('hidden')}
+function cropCover(which){const data=which==='upload'?(uploadCoverDataUrl||''):(editCoverDataUrl||'');if(!data){alert('先にジャケット画像をアップロードしてください。');return}cropTarget=which;cropSource=data;cropImageObject=new Image();cropImageObject.onload=()=>{const stage=document.getElementById('cropStage'),size=stage.clientWidth;cropBase=Math.max(size/cropImageObject.naturalWidth,size/cropImageObject.naturalHeight);cropScale=1;document.getElementById('cropZoom').value='1';autoPlaceCrop();document.getElementById('coverCropDialog').classList.remove('hidden')};cropImageObject.src=data;document.getElementById(which==='upload'?'uploadCoverMenu':'editCoverMenu')?.classList.add('hidden')}
+function drawCropImage(){if(!cropImageObject)return;const stage=document.getElementById('cropStage'),size=stage.clientWidth;cropScale=Number(document.getElementById('cropZoom').value)||1;const w=cropImageObject.naturalWidth*cropBase*cropScale,h=cropImageObject.naturalHeight*cropBase*cropScale;cropX=Math.min(0,Math.max(size-w,cropX));cropY=Math.min(0,Math.max(size-h,cropY));const img=document.getElementById('cropImage');img.style.width=w+'px';img.style.height=h+'px';img.style.left=cropX+'px';img.style.top=cropY+'px';img.src=cropSource}
+function autoPlaceCrop(){const stage=document.getElementById('cropStage'),size=stage.clientWidth;cropScale=1;document.getElementById('cropZoom').value='1';const w=cropImageObject.naturalWidth*cropBase,h=cropImageObject.naturalHeight*cropBase;cropX=(size-w)/2;cropY=(size-h)/2;drawCropImage()}
+function closeCoverCrop(){document.getElementById('coverCropDialog').classList.add('hidden')}
+function saveCoverCrop(){if(!cropImageObject)return;const size=512,stage=document.getElementById('cropStage'),ratio=size/stage.clientWidth,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const ctx=canvas.getContext('2d'),w=cropImageObject.naturalWidth*cropBase*cropScale,h=cropImageObject.naturalHeight*cropBase*cropScale;ctx.drawImage(cropImageObject,-cropX*ratio,-cropY*ratio,w*ratio,h*ratio);const data=canvas.toDataURL('image/jpeg',.84);if(cropTarget==='upload'){uploadCoverDataUrl=data;uploadCoverRemoved=false}else{editCoverDataUrl=data;editCoverRemoved=false}coverPreview(cropTarget,data);closeCoverCrop()}
+const cropStage=document.getElementById('cropStage');cropStage?.addEventListener('pointerdown',e=>{cropDragging=true;cropPointer={x:e.clientX,y:e.clientY};cropStage.setPointerCapture(e.pointerId)});cropStage?.addEventListener('pointermove',e=>{if(!cropDragging||!cropPointer)return;cropX+=e.clientX-cropPointer.x;cropY+=e.clientY-cropPointer.y;cropPointer={x:e.clientX,y:e.clientY};drawCropImage()});['pointerup','pointercancel'].forEach(type=>cropStage?.addEventListener(type,()=>{cropDragging=false;cropPointer=null}));
+
 let tracks=[];
 const publicLists=[];
 let current=null,playing=false,playbackRequestId=0,position=0,shuffle=false,repeat=0,queue=[],favorites=[],playlists=[{name:"お気に入りの曲",owner:"自分",count:0,cover:"cover",isFavorites:true,default:true}],filter="all",searchFilter="すべて",timer=null;
@@ -157,21 +171,20 @@ async function editTrack(id){
  if(!requireLogin('曲情報の編集'))return;
  const track=tracks.find(t=>String(t.id)===String(id));
  if(!track||track.ownerUid!==parent.currentUserUid){modal('編集できません','自分がアップロードした曲だけ編集できます。',closeModal,'閉じる');return}
- const body='<label class="block text-xs text-slate-300 mb-2">ジャケット画像（任意・512×512に調整）</label><input id="editTrackCover" type="file" accept="image/*" class="mb-3"><label class="block text-xs text-slate-300 mb-2">曲名</label><input id="editTrackTitle" maxlength="120" value="'+escapeHtml(track.title||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アーティスト名</label><input id="editTrackArtist" maxlength="120" value="'+escapeHtml(track.artist||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アルバム名</label><input id="editTrackAlbum" maxlength="120" value="'+escapeHtml(track.album||'')+'"><button type="button" class="mt-5 w-full rounded-xl border border-red-500/40 text-red-400 py-3" onclick="deleteTrackFromEditor(\''+encodeURIComponent(String(id))+'\')">曲を削除</button>';
+ editCoverDataUrl=track.coverDataUrl||'';editCoverRemoved=false;
+ const preview=editCoverDataUrl?'<img src="'+escapeHtml(editCoverDataUrl)+'" class="w-full h-full object-cover">':'♫';
+ const body='<label class="block text-xs text-slate-300 mb-2">ジャケット画像</label><div class="flex items-center gap-3 mb-4"><div id="editCoverPreview" class="w-16 h-16 rounded-lg bg-[#26372c] grid place-items-center overflow-hidden text-2xl">'+preview+'</div><div class="min-w-0 flex-1"><input id="editTrackCover" type="file" accept="image/*" class="text-xs" onchange="coverFileChanged(\'edit\')"></div><div class="relative"><button type="button" class="px-3 py-2 text-xl rounded-lg border border-[#344139]" onclick="toggleCoverMenu(\'edit\')">⋮</button><div id="editCoverMenu" class="hidden absolute right-0 top-full z-20 mt-1 w-32 rounded-xl border border-[#344139] bg-[#18231c] p-1 shadow-xl"><button type="button" class="block w-full text-left px-3 py-2 text-sm" onclick="cropCover(\'edit\')">トリミング</button><button type="button" class="block w-full text-left px-3 py-2 text-sm text-red-300" onclick="removeCover(\'edit\')">削除</button></div></div></div><label class="block text-xs text-slate-300 mb-2">曲名</label><input id="editTrackTitle" maxlength="120" value="'+escapeHtml(track.title||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アーティスト名</label><input id="editTrackArtist" maxlength="120" value="'+escapeHtml(track.artist||'')+'" class="mb-3"><label class="block text-xs text-slate-300 mb-2">アルバム名</label><input id="editTrackAlbum" maxlength="120" value="'+escapeHtml(track.album||'')+'"><button type="button" class="mt-5 w-full rounded-xl border border-red-500/40 text-red-400 py-3" onclick="deleteTrackFromEditor(\''+encodeURIComponent(String(id))+'\')">曲を削除</button>';
  modal('曲情報を編集',body,async()=>{
-  const title=document.getElementById('editTrackTitle').value.trim();
-  const artist=document.getElementById('editTrackArtist').value.trim();
-  const album=document.getElementById('editTrackAlbum').value.trim();
-  const coverFile=document.getElementById('editTrackCover').files[0];
+  const title=document.getElementById('editTrackTitle').value.trim(),artist=document.getElementById('editTrackArtist').value.trim(),album=document.getElementById('editTrackAlbum').value.trim();
   if(!title||!artist){modal('入力を確認してください','曲名とアーティスト名は必須です。',()=>editTrack(id),'戻る');return}
   const ok=document.getElementById('modalOk');ok.disabled=true;ok.textContent='保存中…';
   try{
-   const coverDataUrl=coverFile?await resizeCoverImage(coverFile):undefined;
-   const updated=await parent.updatePortalMusicTrack(id,{title,artist,album,...(coverDataUrl?{coverDataUrl}:{})});
+   let coverDataUrl=editCoverDataUrl;
+   if(!coverDataUrl&&!editCoverRemoved)coverDataUrl=undefined;
+   const updated=await parent.updatePortalMusicTrack(id,{title,artist,album,...(coverDataUrl!==undefined?{coverDataUrl}:{})});
    tracks=tracks.map(t=>String(t.id)===String(id)?{...t,...updated}:t);
    if(current&&String(current.id)===String(id)){current={...current,...updated};updatePlayer()}
-   closeModal();render();renderSearch();renderLibrary();
-   modal('保存しました','曲情報を更新しました。',closeModal,'OK',false);
+   closeModal();render();renderSearch();renderLibrary();modal('保存しました','曲情報を更新しました。',closeModal,'OK',false);
   }catch(error){console.error('Track update failed:',error);modal('保存に失敗しました',String(error.message||error),closeModal,'閉じる')}
  },'保存');
 }
@@ -322,6 +335,7 @@ async function deleteTrack(id){if(!requireLogin('曲の削除'))return;const tra
 const PORTAL_MUSIC_API = "https://portal-music-api.19f7907.workers.dev";
 function openUploadDialog(){
  if(!requireLogin('曲の登録')) return;
+ uploadCoverDataUrl='';uploadCoverRemoved=false;coverPreview('upload','');
  const dialog=document.getElementById('uploadDialog');
  if(!dialog){alert('アップロード画面を読み込めませんでした。ページを再読み込みしてください。');return}
  document.getElementById('uploadStatus').textContent='登録する音声ファイルを選択してください。';
@@ -421,9 +435,8 @@ async function submitMusicUpload(){
  submit.disabled=true;submit.textContent='準備中…';status.textContent='アップロード先を準備しています…';
  try{
   status.textContent='MP3内のジャケット画像を確認しています…';
-  let coverDataUrl='';
-  if(/\\.mp3$/i.test(file.name)||contentType==='audio/mpeg') coverDataUrl=await extractMp3Cover(file);
-  if(!coverDataUrl&&manualCover) coverDataUrl=await resizeCoverImage(manualCover);
+  let coverDataUrl=uploadCoverRemoved?'':uploadCoverDataUrl;
+  if(!coverDataUrl&&!uploadCoverRemoved){if(/\\.mp3$/i.test(file.name)||contentType==='audio/mpeg') coverDataUrl=await extractMp3Cover(file);if(!coverDataUrl&&manualCover)coverDataUrl=await resizeCoverImage(manualCover)}
   const token=await parent.getPortalMusicIdToken();
   const signResponse=await fetch(PORTAL_MUSIC_API+'/api/upload-url',{
    method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},
