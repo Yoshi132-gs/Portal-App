@@ -331,7 +331,34 @@ function savePublicList(){if(!requireLogin('ライブラリへの保存'))return
 function modal(title,body,action,label,showCancel=true){const ok=document.getElementById('modalOk');ok.disabled=false;ok.textContent=label||'OK';document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalOk').onclick=action;document.getElementById('modalCancel').classList.toggle('hidden',!showCancel);document.getElementById('modal').classList.remove('hidden')}
 function closeModal(){document.getElementById('modal').classList.add('hidden')}
 function deleteTrackFromEditor(encodedId){const id=decodeURIComponent(encodedId);closeModal();deleteTrack(id)}
-async function deleteTrack(id){if(!requireLogin('曲の削除'))return;const track=tracks.find(t=>String(t.id)===String(id));if(!track||track.ownerUid!==parent.currentUserUid){modal('削除できません','自分がアップロードした曲だけ削除できます。',closeModal,'閉じる');return}modal('曲を削除しますか？','「'+escapeHtml(track.title||'タイトルなし')+'」を曲一覧から削除します。この操作は取り消せません。',async()=>{const ok=document.getElementById('modalOk');ok.disabled=true;ok.textContent='削除中…';try{await parent.deletePortalMusicTrack(id);tracks=tracks.filter(t=>String(t.id)!==String(id));if(current&&String(current.id)===String(id)){audioPlayer.pause();audioPlayer.removeAttribute('src');current=null;playing=false;updatePlayButtons()}queue=queue.filter(x=>String(x)!==String(id));closeModal();render();renderSearch();renderLibrary();renderQueue();modal('削除しました','曲を削除しました。',closeModal,'OK',false)}catch(e){modal('削除に失敗しました',escapeHtml(String(e.message||e)),closeModal,'OK',false)}},'削除')}
+async function deleteTrack(id){
+ if(!requireLogin('曲の削除'))return;
+ const track=tracks.find(t=>String(t.id)===String(id));
+ const isAdmin=(()=>{try{return parent.currentUserRole==='admin'}catch(e){return false}})();
+ if(!track||(track.ownerUid!==parent.currentUserUid&&!isAdmin)){
+  modal('削除できません','自分がアップロードした曲だけ削除できます。',closeModal,'閉じる');return
+ }
+ modal('曲を削除しますか？','「'+escapeHtml(track.title||'タイトルなし')+'」を曲一覧から削除します。この操作は取り消せません。',async()=>{
+  const ok=document.getElementById('modalOk');ok.disabled=true;ok.textContent='削除中…';
+  try{
+   // Delete the DBByte object first. Keep Firestore metadata if this fails.
+   if(track.storageKey){
+    if(typeof parent.getPortalMusicIdToken!=='function')throw new Error('ログイン状態を確認できません');
+    const token=await parent.getPortalMusicIdToken();
+    const signResponse=await fetch(PORTAL_MUSIC_API+'/api/delete',{method:'POST',headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({key:track.storageKey})});
+    const signData=await signResponse.json().catch(()=>({}));
+    if(!signResponse.ok||!signData.deleteUrl)throw new Error('音声ファイルの削除を準備できませんでした（'+(signData.error||signResponse.status)+'）。曲情報は削除されていません。');
+    const deleteResponse=await fetch(signData.deleteUrl,{method:'DELETE'});
+    if(!deleteResponse.ok)throw new Error('音声ファイルの削除に失敗しました（'+deleteResponse.status+'）。曲情報は削除されていません。');
+   }
+   await parent.deletePortalMusicTrack(id);
+   tracks=tracks.filter(t=>String(t.id)!==String(id));
+   if(current&&String(current.id)===String(id)){audioPlayer.pause();audioPlayer.removeAttribute('src');current=null;playing=false;updatePlayButtons()}
+   queue=queue.filter(x=>String(x)!==String(id));closeModal();render();renderSearch();renderLibrary();renderQueue();
+   modal('削除しました','曲を削除しました。',closeModal,'OK',false)
+  }catch(e){modal('削除に失敗しました',escapeHtml(String(e.message||e)),closeModal,'OK',false)}
+ },'削除')
+}
 
 const PORTAL_MUSIC_API = "https://portal-music-api.19f7907.workers.dev";
 function openUploadDialog(){
