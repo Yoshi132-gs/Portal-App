@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.7.6</title>
+  <title>Portal App v1.7.7</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1768,17 +1768,43 @@
       return cleanId.toLowerCase() === "yoshi132";
     }
 
+    // 権限判定用IDはFirebase Authのメールアドレスからのみ導出する。
+    // displayNameやFirestoreのcustomIdは、Auth由来IDと一致するときの表示用表記に限って使う。
+    function customIdFromAuthEmail(user) {
+      const email = String(user?.email || "").trim().toLowerCase();
+      const suffix = "@portal.local";
+      if (!email.endsWith(suffix)) return "";
+      const authId = email.slice(0, -suffix.length);
+      return /^[a-z0-9_-]{3,24}$/.test(authId) ? authId : "";
+    }
+
+    function displayCustomIdForUser(user, candidate) {
+      const authId = customIdFromAuthEmail(user);
+      if (!authId) return "user";
+      const displayId = normalizeCustomId(candidate);
+      return displayId.toLowerCase() === authId ? displayId : authId;
+    }
+
+    function roleForAuthUser(user) {
+      const authId = customIdFromAuthEmail(user);
+      return authId && isAdminCustomId(authId) ? "admin" : "user";
+    }
+
     // 公開用プロフィール（LIMEのID検索やアイコン表示に利用）を同期
     async function syncPublicProfile(uid, data) {
       if (!uid) return;
-      const cleanId = normalizeCustomId(data.customId || window.currentCustomId || "user");
+      const authUser = auth.currentUser;
+      const isSelf = !!authUser && uid === authUser.uid;
+      const cleanId = isSelf
+        ? displayCustomIdForUser(authUser, data.customId || window.currentCustomId)
+        : normalizeCustomId(data.customId || window.currentCustomId || "user");
       const payload = {
         uid,
         customId: cleanId,
         customIdLower: cleanId.toLowerCase(),
         limeName: data.limeName || cleanId,
         avatarDataUrl: data.avatarDataUrl !== undefined ? data.avatarDataUrl : (window.currentUserProfile?.avatarDataUrl || ""),
-        role: isAdminCustomId(cleanId) ? "admin" : (data.role || "user"),
+        role: isSelf ? roleForAuthUser(authUser) : "user",
         updatedAt: new Date().toISOString()
       };
       await setDoc(doc(db, "portal_profiles", uid), payload, { merge: true });
@@ -2216,8 +2242,8 @@
     window.savePortalStateToCloud = async function (state) {
       if (!currentUser) return;
       try {
-        const cleanId = window.currentCustomId || normalizeCustomId(currentUser.displayName || "user");
-        const role = isAdminCustomId(cleanId) ? "admin" : "user";
+        const cleanId = displayCustomIdForUser(currentUser, window.currentCustomId);
+        const role = roleForAuthUser(currentUser);
         const payload = {
           customId: cleanId,
           role,
@@ -2336,7 +2362,7 @@
         const cred = await createUserWithEmailAndPassword(auth, internalEmail, password);
         await updateProfile(cred.user, { displayName: cleanId });
 
-        const role = isAdminCustomId(cleanId) ? "admin" : "user";
+        const role = roleForAuthUser(cred.user);
         const initialState = window.getCurrentPortalState ? window.getCurrentPortalState() : { layout: [], wallpaper: null };
 
         await setDoc(doc(db, "portal_users", cred.user.uid), {
@@ -2382,13 +2408,8 @@
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       if (user) {
-        let cleanId = normalizeCustomId(user.displayName);
-        if (!cleanId && user.email) {
-          cleanId = user.email.split("@")[0];
-        }
-        if (!cleanId) cleanId = "user";
-
-        const role = isAdminCustomId(cleanId) ? "admin" : "user";
+        let cleanId = displayCustomIdForUser(user, user.displayName);
+        const role = roleForAuthUser(user);
         window.currentUserUid = user.uid;
         window.currentCustomId = cleanId;
         window.currentUserRole = role;
@@ -2399,9 +2420,9 @@
           if (snap.exists()) {
             const data = snap.data();
             if (data.customId) {
-              cleanId = normalizeCustomId(data.customId);
+              // FirestoreのcustomIdは表示上の大小文字の参考に限り、ID・roleの根拠にしない。
+              cleanId = displayCustomIdForUser(user, data.customId);
               window.currentCustomId = cleanId;
-              window.currentUserRole = isAdminCustomId(cleanId) ? "admin" : "user";
             }
             window.currentUserProfile = {
               uid: user.uid,
@@ -2479,7 +2500,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.7.6';
+    const APP_VERSION = 'v1.7.7';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
