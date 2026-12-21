@@ -178,7 +178,7 @@ async function editTrack(id){
 function listCard(p){return '<button onclick="openPublicList(\''+p.name+'\')" class="text-left"><div class="aspect-square rounded-xl '+p.cover+' grid place-items-center text-4xl mb-2">♫</div><div class="text-sm font-semibold">'+p.name+'</div><div class="text-xs text-slate-500">'+p.owner+' · '+p.count+'曲</div></button>'}
 function render(){
  const empty='<div class="text-xs text-slate-500 py-3">まだ曲が登録されていません</div>';
- document.getElementById('recentTracks').innerHTML=tracks.slice(0,4).map(t=>'<button onclick="playTrack(\''+t.id+'\')" class="text-left"><div class="aspect-square rounded-xl cover grid place-items-center text-4xl mb-2">♫</div><div class="text-xs font-semibold">'+escapeHtml(t.title||'タイトルなし')+'</div><div class="text-[10px] text-slate-500">'+escapeHtml(t.artist||'')+' / @'+escapeHtml(t.ownerName||'不明')+'</div></button>').join('')||empty;
+ document.getElementById('recentTracks').innerHTML=tracks.slice(0,4).map(t=>'<button onclick="playTrack(\''+t.id+'\')" class="text-left"><div class="aspect-square rounded-xl cover grid place-items-center text-4xl mb-2">'+(t.coverDataUrl?'<img src="'+escapeHtml(t.coverDataUrl)+'" class="w-full h-full object-cover rounded-xl">':'♫')+'</div><div class="text-xs font-semibold">'+escapeHtml(t.title||'タイトルなし')+'</div><div class="text-[10px] text-slate-500">'+escapeHtml(t.artist||'')+' / @'+escapeHtml(t.ownerName||'不明')+'</div></button>').join('')||empty;
  document.getElementById('newTracks').innerHTML=tracks.map(trackRow).join('')||empty;
  document.getElementById('favoriteTracks').innerHTML=tracks.filter(t=>favorites.includes(t.id)).map(trackRow).join('')||'<div class="text-xs text-slate-500 py-2">お気に入りはまだありません</div>';
  document.getElementById('homePlaylists').innerHTML=playlists.length?playlists.map(p=>listCard(p)).join(''):'<div class="text-xs text-slate-500 col-span-2">プレイリストはまだありません</div>';
@@ -272,7 +272,7 @@ function updatePlayer(){
  syncMediaSession();
  ['miniTitle','playerTitle'].forEach(id=>document.getElementById(id).textContent=current.title||'タイトルなし');
  ['miniArtist','playerArtist'].forEach(id=>document.getElementById(id).textContent=(current.artist||'不明')+' / @'+(current.ownerName||'不明'));
- ['miniCover','playerCover'].forEach(id=>{document.getElementById(id).className=(id==='miniCover'?'w-10 h-10 rounded-md ':'aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl text-7xl ')+'cover grid place-items-center';document.getElementById(id).innerHTML=id==='playerCover'&&current.coverDataUrl?'<img src="'+current.coverDataUrl+'" class="w-full h-full object-cover rounded-2xl">':'♫'});
+ ['miniCover','playerCover'].forEach(id=>{const el=document.getElementById(id);el.className=(id==='miniCover'?'w-10 h-10 rounded-md ':'aspect-square w-full max-w-[340px] mx-auto mt-10 rounded-2xl text-7xl ')+'cover grid place-items-center';el.innerHTML=current.coverDataUrl?'<img src="'+escapeHtml(current.coverDataUrl)+'" class="w-full h-full object-cover '+(id==='miniCover'?'rounded-md':'rounded-2xl')+'">':'♫'});
  document.getElementById('favBtn').textContent=favorites.includes(current.id)?'♥':'♡';
  updatePlayButtons();updateProgress();renderQueue();
 }
