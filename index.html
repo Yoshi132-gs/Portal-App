@@ -1320,7 +1320,7 @@
           </div>
 
           <div>
-            <label for="authPasswordInput" class="block text-xs font-medium text-slate-300 mb-1">パスワード（6文字以上）</label>
+            <label for="authPasswordInput" class="block text-xs font-medium text-slate-300 mb-1">パスワード（新規登録は10文字以上）</label>
             <input
               id="authPasswordInput"
               type="password"
@@ -1758,17 +1758,42 @@
       return cleanId.toLowerCase() === "yoshi132";
     }
 
+    // 権限判定に使ってよいcustomIdは、Firebase Authのメールアドレス
+    // （<customId>@portal.local）から導出したものだけ。
+    // displayNameやFirestoreドキュメント内のcustomIdは本人が書き換えられるため、
+    // 表示名の大文字小文字を保つ目的でのみ、Auth由来IDと一致する場合に限って使う。
+    function customIdFromAuthEmail(user) {
+      const email = String(user?.email || "").toLowerCase();
+      return email.endsWith("@portal.local") ? email.slice(0, -"@portal.local".length) : "";
+    }
+
+    function displayCustomIdForUser(user, candidate) {
+      const authId = customIdFromAuthEmail(user);
+      const cand = normalizeCustomId(candidate);
+      if (authId && cand.toLowerCase() === authId) return cand;
+      return authId || cand || "user";
+    }
+
+    function roleForAuthUser(user) {
+      const authId = customIdFromAuthEmail(user);
+      return authId && isAdminCustomId(authId) ? "admin" : "user";
+    }
+
     // 公開用プロフィール（LIMEのID検索やアイコン表示に利用）を同期
     async function syncPublicProfile(uid, data) {
       if (!uid) return;
-      const cleanId = normalizeCustomId(data.customId || window.currentCustomId || "user");
+      const isSelf = !!currentUser && uid === currentUser.uid;
+      const cleanId = isSelf
+        ? displayCustomIdForUser(currentUser, data.customId || window.currentCustomId)
+        : normalizeCustomId(data.customId || window.currentCustomId || "user");
       const payload = {
         uid,
         customId: cleanId,
         customIdLower: cleanId.toLowerCase(),
         limeName: data.limeName || cleanId,
         avatarDataUrl: data.avatarDataUrl !== undefined ? data.avatarDataUrl : (window.currentUserProfile?.avatarDataUrl || ""),
-        role: isAdminCustomId(cleanId) ? "admin" : (data.role || "user"),
+        // roleは呼び出し側の値を信用せず、Auth由来IDから導出したものだけを書く
+        role: isSelf ? roleForAuthUser(currentUser) : "user",
         updatedAt: new Date().toISOString()
       };
       await setDoc(doc(db, "portal_profiles", uid), payload, { merge: true });
@@ -2206,8 +2231,8 @@
     window.savePortalStateToCloud = async function (state) {
       if (!currentUser) return;
       try {
-        const cleanId = window.currentCustomId || normalizeCustomId(currentUser.displayName || "user");
-        const role = isAdminCustomId(cleanId) ? "admin" : "user";
+        const cleanId = displayCustomIdForUser(currentUser, window.currentCustomId);
+        const role = roleForAuthUser(currentUser);
         const payload = {
           customId: cleanId,
           role,
@@ -2283,6 +2308,9 @@
     // リクエスト主または管理者による追加済みカスタムアプリの編集保存
     window.updateCustomAppInCloud = async function (appId, updates) {
       if (!currentUser) throw new Error("NOT_LOGGED_IN");
+      if (!/^https?:\/\/.+/i.test(String(updates?.url || ""))) {
+        throw new Error("INVALID_URL");
+      }
       await updateDoc(doc(db, "portal_apps", appId), {
         name: updates.name,
         url: updates.url,
@@ -2371,13 +2399,10 @@
     onAuthStateChanged(auth, async (user) => {
       currentUser = user;
       if (user) {
-        let cleanId = normalizeCustomId(user.displayName);
-        if (!cleanId && user.email) {
-          cleanId = user.email.split("@")[0];
-        }
-        if (!cleanId) cleanId = "user";
-
-        const role = isAdminCustomId(cleanId) ? "admin" : "user";
+        // customIdとroleはAuthのメールアドレスから導出する。
+        // displayNameは表示用の大文字小文字が一致する場合にだけ使う。
+        let cleanId = displayCustomIdForUser(user, user.displayName);
+        const role = roleForAuthUser(user);
         window.currentUserUid = user.uid;
         window.currentCustomId = cleanId;
         window.currentUserRole = role;
@@ -2388,9 +2413,10 @@
           if (snap.exists()) {
             const data = snap.data();
             if (data.customId) {
-              cleanId = normalizeCustomId(data.customId);
+              // Firestore側のcustomIdは表示の大文字小文字の参考にのみ使い、
+              // Auth由来IDと一致しない場合は採用しない（roleも変更しない）。
+              cleanId = displayCustomIdForUser(user, data.customId);
               window.currentCustomId = cleanId;
-              window.currentUserRole = isAdminCustomId(cleanId) ? "admin" : "user";
             }
             window.currentUserProfile = {
               uid: user.uid,
@@ -2693,8 +2719,11 @@
     function getAllAppsMap() {
       const map = { ...BUILTIN_APPS };
       dynamicApps.forEach((app) => {
+        // customHtmlIconは生HTMLとして描画されるため、Firestore由来の
+        // 動的アプリでは受け付けない（組み込みアプリ専用）。
+        const { customHtmlIcon, ...dynamicApp } = app;
         map[app.id] = {
-          ...app,
+          ...dynamicApp,
           isBuiltIn: false,
           type: "external"
         };
@@ -2936,7 +2965,7 @@
           if (app.iconImage) {
             iconBox.style.background = "#1e293b";
             iconBox.innerHTML = `<img src="${escapeHtml(app.iconImage)}" alt="${escapeHtml(app.name)}" class="w-full h-full object-cover" />`;
-          } else if (app.customHtmlIcon) {
+          } else if (app.isBuiltIn && app.customHtmlIcon) {
             iconBox.style.background = app.gradient || "linear-gradient(135deg, #84cc16 0%, #4d7c0f 100%)";
             iconBox.innerHTML = app.customHtmlIcon;
           } else {
@@ -3870,6 +3899,14 @@
       if (!name || !url) {
         if (errEl) {
           errEl.textContent = "アプリ名とURLは必須です。";
+          errEl.classList.remove("hidden");
+        }
+        return;
+      }
+
+      if (!/^https?:\/\/.+/i.test(url)) {
+        if (errEl) {
+          errEl.textContent = "URLは https:// または http:// から始まる形式で入力してください。";
           errEl.classList.remove("hidden");
         }
         return;
@@ -4819,6 +4856,10 @@
       const tabReg = document.getElementById("authTabRegister");
       const submitBtn = document.getElementById("authSubmitBtn");
       const errEl = document.getElementById("authErrorMsg");
+      const passInput = document.getElementById("authPasswordInput");
+      if (passInput) {
+        passInput.autocomplete = authMode === "register" ? "new-password" : "current-password";
+      }
       if (errEl) errEl.classList.add("hidden");
 
       if (authMode === "register") {
@@ -4847,9 +4888,11 @@
       const rawId = (idInput?.value || "").trim();
       const password = passInput?.value || "";
 
-      if (!rawId || password.length < 6) {
+      if (!rawId || !password || (authMode === "register" && password.length < 10)) {
         if (errEl) {
-          errEl.textContent = "専用ID（3〜24文字の英数字）と6文字以上のパスワードを入力してください。";
+          errEl.textContent = authMode === "register"
+            ? "専用ID（3〜24文字の英数字）と10文字以上のパスワードを入力してください。"
+            : "専用IDとパスワードを入力してください。";
           errEl.classList.remove("hidden");
         }
         return;
@@ -4872,14 +4915,16 @@
         if (err.code === "custom/invalid-id") {
           msg = "専用IDは3〜24文字の半角英数字・ハイフン・アンダースコアで入力してください。";
         } else if (err.code === "auth/email-already-in-use") {
-          msg = "この専用IDはすでに登録されています。";
+          // 登録済みIDの存在を確認できないよう、一般化した文言にする
+          msg = "登録できませんでした。専用IDや入力内容をご確認のうえ、別の専用IDでもお試しください。";
         } else if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
           msg = "専用IDまたはパスワードが正しくありません。";
         } else if (err.code === "auth/weak-password") {
-          msg = "パスワードは6文字以上で設定してください。";
-        } else if (err.code) {
-          msg = `エラー (${err.code}): ${err.message}`;
+          msg = "パスワードは10文字以上で設定してください。";
+        } else if (err.code === "auth/too-many-requests") {
+          msg = "試行回数が多いため、一時的に制限されています。しばらく待ってからお試しください。";
         }
+        // 生のエラーコード・メッセージは画面に表示しない（consoleには残る）
         if (errEl) {
           errEl.textContent = msg;
           errEl.classList.remove("hidden");

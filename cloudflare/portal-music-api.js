@@ -6,8 +6,10 @@
  *   DBBYTE_ACCESS_KEY_ID
  *   DBBYTE_API_KEY   (used as the S3 secret access key)
  *
- * Required plain variable:
- *   FIREBASE_PROJECT_ID = yoshi132-sc
+ * Optional plain variables:
+ *   FIREBASE_PROJECT_ID = yoshi132-sc  (falls back to yoshi132-sc)
+ *   ADMIN_UIDS = <uid>,<uid>           (comma-separated; these users may
+ *                                       delete other users' audio objects)
  *
  * Bucket: portal-music
  * Site origin: https://yoshi132-gs.github.io
@@ -16,7 +18,9 @@
 const SITE_ORIGIN = "https://yoshi132-gs.github.io";
 const DBBYTE_ENDPOINT = "https://s3.dbbyte.com";
 const DBBYTE_BUCKET = "portal-music";
-const AWS_REGION = "ap-southeast-1";
+// DBByte's S3-compatible API expects region "auto".
+// Verify presigned PUT/GET/DELETE against a test object before deploying.
+const AWS_REGION = "auto";
 const URL_TTL_SECONDS = 900;
 const MAX_OBJECT_BYTES = 100 * 1024 * 1024;
 const ALLOWED_AUDIO = {
@@ -78,8 +82,8 @@ async function hmac(key, value) {
   return new Uint8Array(await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(value)));
 }
 
-async function getFirebaseJwks() {
-  if (cachedJwks && Date.now() < cachedJwksUntil) return cachedJwks;
+async function getFirebaseJwks(forceRefresh = false) {
+  if (!forceRefresh && cachedJwks && Date.now() < cachedJwksUntil) return cachedJwks;
   const response = await fetch(
     "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
   );
@@ -98,8 +102,13 @@ async function verifyFirebaseToken(request, projectId) {
   const parts = match[1].split(".");
   if (parts.length !== 3) throw new Error("INVALID_TOKEN");
 
-  const header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
-  const claims = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])));
+  let header, claims;
+  try {
+    header = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[0])));
+    claims = JSON.parse(new TextDecoder().decode(b64urlToBytes(parts[1])));
+  } catch {
+    throw new Error("INVALID_TOKEN");
+  }
   if (header.alg !== "RS256" || !header.kid) throw new Error("INVALID_TOKEN");
 
   const now = Math.floor(Date.now() / 1000);
@@ -112,22 +121,30 @@ async function verifyFirebaseToken(request, projectId) {
     throw new Error("INVALID_TOKEN");
   }
 
-  const keys = await getFirebaseJwks();
-  const jwk = keys.find(key => key.kid === header.kid);
+  let keys = await getFirebaseJwks();
+  let jwk = keys.find(key => key.kid === header.kid);
   if (!jwk) {
-    cachedJwksUntil = 0;
-    throw new Error("INVALID_TOKEN");
+    // Key rotation: refresh the JWKS once and retry before rejecting.
+    keys = await getFirebaseJwks(true);
+    jwk = keys.find(key => key.kid === header.kid);
   }
+  if (!jwk) throw new Error("INVALID_TOKEN");
 
   const publicKey = await crypto.subtle.importKey(
     "jwk", jwk,
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
     false, ["verify"]
   );
+  let signature;
+  try {
+    signature = b64urlToBytes(parts[2]);
+  } catch {
+    throw new Error("INVALID_TOKEN");
+  }
   const valid = await crypto.subtle.verify(
     "RSASSA-PKCS1-v1_5",
     publicKey,
-    b64urlToBytes(parts[2]),
+    signature,
     new TextEncoder().encode(parts[0] + "." + parts[1])
   );
   if (!valid) throw new Error("INVALID_TOKEN");
@@ -218,8 +235,10 @@ async function handle(request, env) {
   try {
     user = await verifyFirebaseToken(request, env.FIREBASE_PROJECT_ID || "yoshi132-sc");
   } catch (error) {
-    const code = error.message === "AUTH_REQUIRED" ? 401 : 403;
-    return json({ error: error.message || "AUTH_FAILED" }, code, origin);
+    // Return fixed error codes only; never echo exception messages.
+    const known = ["AUTH_REQUIRED", "INVALID_TOKEN", "FIREBASE_CERT_FETCH_FAILED"];
+    const errorCode = known.includes(error.message) ? error.message : "AUTH_FAILED";
+    return json({ error: errorCode }, errorCode === "AUTH_REQUIRED" ? 401 : 403, origin);
   }
 
   if (request.method === "POST" && url.pathname === "/api/upload-url") {
@@ -244,7 +263,7 @@ async function handle(request, env) {
         maxBytes: MAX_OBJECT_BYTES
       }, 200, origin);
     } catch (error) {
-      return json({ error: error.message || "SIGNING_FAILED" }, 500, origin);
+      return json({ error: error.message === "DBBYTE_SECRETS_MISSING" ? error.message : "SIGNING_FAILED" }, 500, origin);
     }
   }
 
@@ -259,7 +278,7 @@ async function handle(request, env) {
       const downloadUrl = await createPresignedUrl("GET", key, env);
       return json({ downloadUrl, expiresIn: URL_TTL_SECONDS }, 200, origin);
     } catch (error) {
-      return json({ error: error.message || "SIGNING_FAILED" }, 500, origin);
+      return json({ error: error.message === "DBBYTE_SECRETS_MISSING" ? error.message : "SIGNING_FAILED" }, 500, origin);
     }
   }
 
@@ -268,14 +287,18 @@ async function handle(request, env) {
     try { body = await request.json(); } catch { return json({ error: "INVALID_JSON" }, 400, origin); }
     const key = String(body.key || "");
     const ownerPrefix = `tracks/${user.uid}/`;
-    if (!key.startsWith(ownerPrefix) || !/^tracks\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9._-]{1,180}$/.test(key)) {
+    const adminUids = String(env.ADMIN_UIDS || "")
+      .split(",").map(value => value.trim()).filter(Boolean);
+    const isAdmin = adminUids.includes(user.uid);
+    const keyIsValid = /^tracks\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9._-]{1,180}$/.test(key);
+    if (!keyIsValid || (!key.startsWith(ownerPrefix) && !isAdmin)) {
       return json({ error: "NOT_OWNER_OR_INVALID_KEY" }, 403, origin);
     }
     try {
       const deleteUrl = await createPresignedUrl("DELETE", key, env);
       return json({ deleteUrl, method: "DELETE", expiresIn: URL_TTL_SECONDS }, 200, origin);
     } catch (error) {
-      return json({ error: error.message || "SIGNING_FAILED" }, 500, origin);
+      return json({ error: error.message === "DBBYTE_SECRETS_MISSING" ? error.message : "SIGNING_FAILED" }, 500, origin);
     }
   }
 
