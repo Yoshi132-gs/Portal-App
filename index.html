@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.6.7</title>
+  <title>Portal App v1.6.8</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1678,6 +1678,7 @@
         title,
         artist,
         album: String(trackData.album || "").trim().slice(0, 120),
+        description: String(trackData.description || "").trim().slice(0, 240),
         storageKey,
         contentType: String(trackData.contentType || "audio/mpeg"),
         size: Number(trackData.size) || 0,
@@ -1711,6 +1712,7 @@
       const title = String(updates?.title || "").trim().slice(0, 120);
       const artist = String(updates?.artist || "").trim().slice(0, 120);
       const album = String(updates?.album || "").trim().slice(0, 120);
+      const description = String(updates?.description || "").trim().slice(0, 240);
       if (!title || !artist) throw new Error("INVALID_TRACK_METADATA");
 
       const coverDataUrl = updates?.coverDataUrl === undefined
@@ -1721,6 +1723,7 @@
         title,
         artist,
         album,
+        description,
         ...(updates?.coverDataUrl !== undefined ? { coverDataUrl } : {}),
         updatedAt: new Date().toISOString()
       };
@@ -2464,7 +2467,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.6.7';
+    const APP_VERSION = 'v1.6.8';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
