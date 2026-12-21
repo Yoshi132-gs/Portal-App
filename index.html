@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.7.3</title>
+  <title>Portal App v1.7.4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -497,6 +497,16 @@
           onchange="handleWallpaperUpload(event)"
           class="hidden"
         />
+
+        <label for="clockFontSelect" class="text-xs text-slate-300 font-medium whitespace-nowrap">時計フォント</label>
+        <select id="clockFontSelect" onchange="setClockFont(this.value)"
+          class="max-w-[145px] bg-slate-800 text-white text-xs border border-slate-600 rounded-xl px-2.5 py-2.5 outline-none">
+          <option value="default">標準</option>
+          <option value="serif">セリフ</option>
+          <option value="mono">等幅</option>
+          <option value="rounded">丸ゴシック</option>
+          <option value="classic">クラシック</option>
+        </select>
 
         <button
           id="resetWallpaperBtn"
@@ -2219,6 +2229,7 @@
         if (state.hiddenDynamicAppIds !== undefined) payload.hiddenDynamicAppIds = state.hiddenDynamicAppIds;
         if (state.avatarDataUrl !== undefined) payload.avatarDataUrl = state.avatarDataUrl;
         if (state.limeName !== undefined) payload.limeName = state.limeName;
+        if (state.clockFont !== undefined) payload.clockFont = state.clockFont;
 
         await setDoc(doc(db, "portal_users", currentUser.uid), payload, { merge: true });
 
@@ -2468,7 +2479,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.7.3';
+    const APP_VERSION = 'v1.7.4';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -2546,6 +2557,15 @@
     const STORAGE_KEY_LAYOUT = "portal_app_layout_v1";
     const STORAGE_KEY_LAYOUT_UPDATED_AT = "portal_app_layout_updated_at_v1";
     const STORAGE_KEY_WALLPAPER = "portal_app_wallpaper_v1";
+    const STORAGE_KEY_CLOCK_FONT = "portal_app_clock_font_v1";
+    const CLOCK_FONT_STACKS = {
+      default: '"Inter", "Noto Sans JP", sans-serif',
+      serif: 'Georgia, "Noto Serif JP", serif',
+      mono: '"SFMono-Regular", Consolas, "Liberation Mono", monospace',
+      rounded: '"Arial Rounded MT Bold", "Noto Sans JP", sans-serif',
+      classic: '"Times New Roman", "Noto Serif JP", serif'
+    };
+    let clockFont = localStorage.getItem(STORAGE_KEY_CLOCK_FONT) || "default";
 
     let dynamicApps = [];
     let hiddenDynamicAppIds = [];
@@ -2647,6 +2667,23 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    function setClockFont(font) {
+      clockFont = Object.prototype.hasOwnProperty.call(CLOCK_FONT_STACKS, font) ? font : "default";
+      try { localStorage.setItem(STORAGE_KEY_CLOCK_FONT, clockFont); } catch (e) {}
+      applyClockFont();
+      if (window.savePortalStateToCloud) window.savePortalStateToCloud({ clockFont });
+    }
+
+    function applyClockFont() {
+      const stack = CLOCK_FONT_STACKS[clockFont] || CLOCK_FONT_STACKS.default;
+      const timeEl = document.getElementById("clockTime");
+      const dateEl = document.getElementById("clockDate");
+      if (timeEl) timeEl.style.fontFamily = stack;
+      if (dateEl) dateEl.style.fontFamily = stack;
+      const select = document.getElementById("clockFontSelect");
+      if (select && select.value !== clockFont) select.value = clockFont;
     }
 
     function updateClock() {
@@ -2781,7 +2818,8 @@
           layout: portalLayout,
           layoutUpdatedAt,
           wallpaper: wallpaperDataUrl,
-          hiddenDynamicAppIds: hiddenDynamicAppIds
+          hiddenDynamicAppIds: hiddenDynamicAppIds,
+          clockFont: clockFont
         });
       }
     }
@@ -2790,7 +2828,8 @@
       return {
         layout: portalLayout,
         wallpaper: wallpaperDataUrl,
-        hiddenDynamicAppIds: hiddenDynamicAppIds
+        hiddenDynamicAppIds: hiddenDynamicAppIds,
+        clockFont: clockFont
       };
     };
 
@@ -2813,6 +2852,11 @@
             localStorage.setItem(STORAGE_KEY_LAYOUT_UPDATED_AT, String(layoutUpdatedAt));
           } catch (e) {}
         }
+      }
+      if (typeof data.clockFont === "string" && Object.prototype.hasOwnProperty.call(CLOCK_FONT_STACKS, data.clockFont)) {
+        clockFont = data.clockFont;
+        try { localStorage.setItem(STORAGE_KEY_CLOCK_FONT, clockFont); } catch (e) {}
+        applyClockFont();
       }
       if (data.wallpaper !== undefined) {
         wallpaperDataUrl = data.wallpaper || null;
@@ -5261,6 +5305,7 @@
     window.addEventListener("DOMContentLoaded", () => {
       document.title = APP_TITLE;
       updateClock();
+      applyClockFont();
       setInterval(updateClock, 1000);
       applyWallpaperVisual();
       updateChristmasHomeTheme();
