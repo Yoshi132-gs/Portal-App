@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.7.2</title>
+  <title>Portal App v1.7.3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -997,7 +997,7 @@
                 rows="1"
                 autocomplete="off"
                 placeholder="メッセージを入力..."
-                onkeydown="if(event.key === 'Enter' && !event.shiftKey){event.preventDefault();this.form.requestSubmit();}"
+                onkeydown="if(event.key === 'Enter' && !event.shiftKey && !(navigator.maxTouchPoints > 0 || window.matchMedia('(pointer: coarse)').matches)){event.preventDefault();this.form.requestSubmit();}"
                 oninput="resizeLimeMessageInput(this)"
                 class="flex-1 min-w-0 h-[40px] max-h-[100px] resize-none overflow-y-hidden bg-slate-100 border border-slate-200 rounded-2xl px-4 py-2.5 text-sm leading-5 text-slate-900 focus:outline-none focus:border-lime-500 focus:bg-white"
               ></textarea>
@@ -2468,7 +2468,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.7.2';
+    const APP_VERSION = 'v1.7.3';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
