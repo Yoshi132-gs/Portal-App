@@ -6,8 +6,9 @@
  *   DBBYTE_ACCESS_KEY_ID
  *   DBBYTE_API_KEY   (used as the S3 secret access key)
  *
- * Required plain variable:
+ * Optional plain variables:
  *   FIREBASE_PROJECT_ID = yoshi132-sc
+ *   ADMIN_UIDS = comma-separated Firebase Auth UIDs allowed to delete any track
  *
  * Bucket: portal-music
  * Site origin: https://yoshi132-gs.github.io
@@ -287,7 +288,7 @@ async function handle(request, env) {
     const adminUids = String(env.ADMIN_UIDS || "")
       .split(",").map(value => value.trim()).filter(Boolean);
     const isAdmin = adminUids.includes(user.uid);
-    const keyIsValid = /^tracks\\/[A-Za-z0-9_-]{1,128}\\/[A-Za-z0-9._-]{1,180}$/.test(key);
+    const keyIsValid = /^tracks\/[A-Za-z0-9_-]{1,128}\/[A-Za-z0-9._-]{1,180}$/.test(key);
     if (!keyIsValid || (!key.startsWith(ownerPrefix) && !isAdmin)) {
       return json({ error: "NOT_OWNER_OR_INVALID_KEY" }, 403, origin);
     }
