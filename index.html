@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.8.0</title>
+  <title>Portal App v1.8.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2444,11 +2444,9 @@
               window.applyCloudState(data);
             }
 
-            try {
-              await syncPublicProfile(user.uid, window.currentUserProfile);
-            } catch (profileErr) {
-              console.warn("公開プロフィール同期エラー（ユーザー設定の復元は完了）:", profileErr);
-            }
+            // ログインのたびの公開プロフィール書き込みは行わない。
+            // 既存プロフィールの旧形式フィールド等でFirestoreルールに拒否されるのを防ぎ、
+            // LIMEのトーク一覧・ユーザー設定の読み込みを妨げない。
           } else {
             const initialState = window.getCurrentPortalState ? window.getCurrentPortalState() : { layout: [], wallpaper: null };
             await setDoc(doc(db, "portal_users", user.uid), {
@@ -2517,7 +2515,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.8.0';
+    const APP_VERSION = 'v1.8.1';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
