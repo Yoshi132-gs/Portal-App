@@ -1,0 +1,931 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =====================================
+    // 共通関数
+    // =====================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Portal Appの認証IDとメールアドレスを照合
+    function hasValidPortalAuthId(value) {
+      return isSignedIn()
+        && request.auth.token.email is string
+        && request.auth.token.email.matches(
+          '^[A-Za-z0-9_-]{3,24}@portal[.]local$'
+        )
+        && value is string
+        && value.lower()
+          == request.auth.token.email.split('@')[0].lower();
+    }
+
+    // 管理者はportal_usersのroleで判定
+    function isAdmin() {
+      return isSignedIn()
+        && exists(
+          /databases/$(database)/documents/portal_users/$(request.auth.uid)
+        )
+        && get(
+          /databases/$(database)/documents/portal_users/$(request.auth.uid)
+        ).data.role == "admin";
+    }
+
+    // =====================================
+    // ユーザー情報
+    // =====================================
+
+    match /portal_users/{userId} {
+
+      allow read: if isSignedIn()
+        && (
+          request.auth.uid == userId
+          || isAdmin()
+        );
+
+      // 自分のユーザー情報を新規作成
+      // クライアントからadmin権限を作成することは禁止
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly([
+          "customId",
+          "role",
+          "layout",
+          "wallpaper",
+          "hiddenDynamicAppIds",
+          "avatarDataUrl",
+          "limeName",
+          "createdAt",
+          "updatedAt",
+          "layoutUpdatedAt",
+          "clockFont"
+        ])
+        && request.resource.data.customId is string
+        && request.resource.data.customId.size() >= 3
+        && request.resource.data.customId.size() <= 24
+        && hasValidPortalAuthId(request.resource.data.customId)
+        && request.resource.data.role == "user"
+        && request.resource.data.avatarDataUrl is string
+        && request.resource.data.avatarDataUrl.size() <= 900000
+        && request.resource.data.limeName is string
+        && request.resource.data.limeName.size() <= 80
+        && request.resource.data.updatedAt is string
+        && (!("layoutUpdatedAt" in request.resource.data)
+          || request.resource.data.layoutUpdatedAt is number)
+        && (!("clockFont" in request.resource.data)
+          || request.resource.data.clockFont is string);
+
+      // 自分の設定情報のみ変更可能
+      // roleは変更不可
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.keys().hasOnly([
+          "customId",
+          "role",
+          "layout",
+          "wallpaper",
+          "hiddenDynamicAppIds",
+          "avatarDataUrl",
+          "limeName",
+          "createdAt",
+          "updatedAt",
+          "layoutUpdatedAt",
+          "clockFont"
+        ])
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            "customId",
+            "layout",
+            "wallpaper",
+            "hiddenDynamicAppIds",
+            "avatarDataUrl",
+            "limeName",
+            "updatedAt",
+            "layoutUpdatedAt",
+            "clockFont"
+          ])
+        && request.resource.data.customId is string
+        && request.resource.data.customId.size() >= 3
+        && request.resource.data.customId.size() <= 24
+        && hasValidPortalAuthId(request.resource.data.customId)
+        && request.resource.data.avatarDataUrl is string
+        && request.resource.data.avatarDataUrl.size() <= 900000
+        && request.resource.data.limeName is string
+        && request.resource.data.limeName.size() <= 80
+        && request.resource.data.updatedAt is string;
+
+      allow delete: if isAdmin();
+    }
+
+    // =====================================
+    // 公開プロフィール
+    // =====================================
+
+    match /portal_profiles/{userId} {
+
+      function validProfileFields() {
+        return request.resource.data.keys().hasOnly([
+          "uid",
+          "customId",
+          "customIdLower",
+          "limeName",
+          "avatarDataUrl",
+          "role",
+          "updatedAt"
+        ])
+        && request.resource.data.keys().hasAll([
+          "uid",
+          "customId",
+          "customIdLower",
+          "limeName",
+          "avatarDataUrl",
+          "role",
+          "updatedAt"
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.customId is string
+        && request.resource.data.customId.size() >= 3
+        && request.resource.data.customId.size() <= 24
+        && hasValidPortalAuthId(request.resource.data.customId)
+        && request.resource.data.customIdLower
+          == request.resource.data.customId.lower()
+        && request.resource.data.limeName is string
+        && request.resource.data.limeName.size() <= 80
+        && request.resource.data.avatarDataUrl is string
+        && request.resource.data.avatarDataUrl.size() <= 900000
+        && request.resource.data.role is string
+        && (
+          request.resource.data.role == "user"
+          || request.resource.data.role == "admin"
+        )
+        && request.resource.data.updatedAt is string;
+      }
+
+      // Admin role may only be assigned at creation by an existing admin.
+      function validProfileData() {
+        return validProfileFields()
+        && (
+          request.resource.data.role == "user"
+          || (
+            request.resource.data.role == "admin"
+            && isAdmin()
+          )
+        );
+      }
+
+      allow read: if isSignedIn();
+
+      allow create: if isSignedIn()
+        && request.auth.uid == userId
+        && validProfileData();
+
+      // 公開プロフィールのroleは変更不可
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && validProfileFields()
+        && request.resource.data.role == resource.data.role;
+
+      allow delete: if isSignedIn()
+        && (
+          request.auth.uid == userId
+          || isAdmin()
+        );
+    }
+
+    // =====================================
+    // LIMEチャット
+    // =====================================
+
+    match /portal_lime_chats/{chatId} {
+
+      function isChatParticipant() {
+        return isSignedIn()
+          && resource.data.participants is list
+          && request.auth.uid in resource.data.participants;
+      }
+
+      function hasValidParticipantMaps(data) {
+        return data.participantProfiles is map
+          && data.unreadCounts is map
+          && data.participantProfiles.keys().toSet()
+            == data.participants.toSet()
+          && data.unreadCounts.keys().toSet()
+            == data.participants.toSet();
+      }
+
+      // チャットプロフィールが公開プロフィールと一致するか確認
+      function chatProfileMatchesPublic(uid) {
+        let profilePath =
+          /databases/$(database)/documents/portal_profiles/$(uid);
+
+        return exists(profilePath)
+          && uid in request.resource.data.participantProfiles
+            .keys()
+          && request.resource.data.participantProfiles[uid] is map
+          && request.resource.data.participantProfiles[uid].uid == uid
+          && request.resource.data.participantProfiles[uid].customId
+            == get(profilePath).data.customId
+          && request.resource.data.participantProfiles[uid].limeName
+            == get(profilePath).data.limeName
+          && request.resource.data.participantProfiles[uid].avatarDataUrl
+            == get(profilePath).data.avatarDataUrl;
+      }
+
+      // 新規チャットの検証
+      function validNewChat() {
+        let data = request.resource.data;
+
+        return data.keys().hasOnly([
+          "type",
+          "ownerUid",
+          "participants",
+          "participantProfiles",
+          "unreadCounts",
+          "lastMessage",
+          "lastMessageAt",
+          "createdAt",
+          "updatedAt",
+          "groupName"
+        ])
+        && data.keys().hasAll([
+          "type",
+          "participants",
+          "participantProfiles",
+          "unreadCounts",
+          "lastMessage",
+          "lastMessageAt",
+          "createdAt",
+          "updatedAt"
+        ])
+        && data.participants is list
+        && data.participants.size() >= 1
+        && data.participants.size() <= 50
+        && data.participants.toSet().size()
+          == data.participants.size()
+        && request.auth.uid in data.participants
+        && hasValidParticipantMaps(data)
+        && data.participantProfiles[request.auth.uid] is map
+        && data.participantProfiles[request.auth.uid].uid
+          == request.auth.uid
+        && data.participantProfiles[request.auth.uid].customId is string
+        && data.participantProfiles[request.auth.uid].limeName is string
+        && data.participantProfiles[request.auth.uid].avatarDataUrl is string
+        && data.unreadCounts[request.auth.uid] is int
+        && data.unreadCounts[request.auth.uid] == 0
+        && data.lastMessage is string
+        && data.lastMessage.size() <= 10000
+        && data.lastMessageAt is string
+        && data.createdAt is string
+        && data.updatedAt is string
+        && (
+          (
+            data.type == "direct"
+            && data.participants.size() == 2
+            && !("groupName" in data)
+            && !("ownerUid" in data)
+            && (
+              chatId
+                == "dm_" + data.participants[0]
+                  + "_" + data.participants[1]
+              || chatId
+                == "dm_" + data.participants[1]
+                  + "_" + data.participants[0]
+            )
+          )
+          || (
+            data.type == "group"
+            && !("ownerUid" in data)
+            && data.groupName is string
+            && data.groupName.size() > 0
+            && data.groupName.size() <= 120
+          )
+          || (
+            data.type == "memo"
+            && data.ownerUid == request.auth.uid
+            && data.participants.size() == 1
+            && data.participants[0] == request.auth.uid
+            && chatId == "memo_" + request.auth.uid
+          )
+        );
+      }
+
+      // グループへのメンバー追加だけを許可
+      // 既存メンバーの削除・入れ替えは禁止
+      function isGroupMemberAddition() {
+        return resource.data.type == "group"
+          && resource.data.participants is list
+          && request.resource.data.participants is list
+          && request.resource.data.participants.size()
+            == resource.data.participants.size() + 1
+          && request.resource.data.participants.size() <= 50
+          && request.resource.data.participants.toSet()
+            .difference(resource.data.participants.toSet()).size() == 1
+          && resource.data.participants.toSet()
+            .difference(request.resource.data.participants.toSet()).size() == 0
+          && request.resource.data.participants[
+            request.resource.data.participants.size() - 1
+          ] is string
+          && !(
+            request.resource.data.participants[
+              request.resource.data.participants.size() - 1
+            ] in resource.data.participants
+          )
+          && hasValidParticipantMaps(request.resource.data)
+          && request.resource.data.participantProfiles.diff(
+            resource.data.participantProfiles
+          ).affectedKeys().hasOnly([
+            request.resource.data.participants[
+              request.resource.data.participants.size() - 1
+            ]
+          ])
+          && request.resource.data.unreadCounts.diff(
+            resource.data.unreadCounts
+          ).affectedKeys().hasOnly([
+            request.resource.data.participants[
+              request.resource.data.participants.size() - 1
+            ]
+          ])
+          && request.resource.data.unreadCounts[
+            request.resource.data.participants[
+              request.resource.data.participants.size() - 1
+            ]
+          ] == 0
+          && chatProfileMatchesPublic(
+            request.resource.data.participants[
+              request.resource.data.participants.size() - 1
+            ]
+          )
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              "participants",
+              "participantProfiles",
+              "unreadCounts",
+              "lastMessage",
+              "lastMessageAt",
+              "updatedAt"
+            ])
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasAll([
+              "participants",
+              "participantProfiles",
+              "unreadCounts",
+              "lastMessage",
+              "lastMessageAt",
+              "updatedAt"
+            ]);
+      }
+
+      // 1対1チャットのプロフィール更新
+      // 公開プロフィールと一致する内容だけ許可
+      function validDirectProfileRefresh() {
+        return resource.data.type == "direct"
+          && resource.data.participants is list
+          && resource.data.participants.size() == 2
+          && request.resource.data.participantProfiles is map
+          && request.resource.data.participantProfiles.keys().toSet()
+            == resource.data.participants.toSet()
+          && request.resource.data.participantProfiles.diff(
+            resource.data.participantProfiles
+          ).affectedKeys().hasOnly(resource.data.participants)
+          && chatProfileMatchesPublic(resource.data.participants[0])
+          && chatProfileMatchesPublic(resource.data.participants[1])
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              "participantProfiles",
+              "updatedAt"
+            ]);
+      }
+
+      // 自分自身の未読数だけ変更する操作、
+      // またはメッセージ送信時の参加者別未読数更新
+      function validUnreadCountsUpdate() {
+        return request.resource.data.unreadCounts is map
+          && request.resource.data.unreadCounts.keys().toSet()
+            == resource.data.participants.toSet()
+          && request.resource.data.unreadCounts[request.auth.uid] is int
+          && request.resource.data.unreadCounts[request.auth.uid] >= 0
+          && request.resource.data.unreadCounts[request.auth.uid] <= 100000
+          && (
+            isGroupMemberAddition()
+            ? (
+              request.resource.data.unreadCounts.diff(
+                resource.data.unreadCounts
+              ).affectedKeys().hasOnly([
+                request.resource.data.participants[
+                  request.resource.data.participants.size() - 1
+                ]
+              ])
+              && request.resource.data.unreadCounts[
+                request.resource.data.participants[
+                  request.resource.data.participants.size() - 1
+                ]
+              ] == 0
+            )
+            : (
+              request.resource.data.diff(resource.data)
+                .affectedKeys().hasAny(["lastMessageAt"])
+              ? request.resource.data.unreadCounts.diff(
+                  resource.data.unreadCounts
+                ).affectedKeys().hasOnly(resource.data.participants)
+              : (
+                request.resource.data.unreadCounts.diff(
+                  resource.data.unreadCounts
+                ).affectedKeys().hasOnly([request.auth.uid])
+                && request.resource.data.unreadCounts[request.auth.uid] == 0
+              )
+            )
+          );
+      }
+
+      // 最終既読時刻は自分のUIDの項目だけ更新可能
+      function validLastReadAtUpdate() {
+        return request.resource.data.lastReadAt is map
+          && request.resource.data.lastReadAt.keys().toSet()
+            .hasOnly(resource.data.participants.toSet())
+          && request.resource.data.lastReadAt.diff(
+            resource.data.lastReadAt
+          ).affectedKeys().hasOnly([request.auth.uid])
+          && request.resource.data.lastReadAt[request.auth.uid] is string;
+      }
+
+      // 自分自身のピン留めだけ変更可能
+      function validPinnedByUpdate() {
+        let oldPins = (
+          "pinnedBy" in resource.data
+          && resource.data.pinnedBy is list
+        )
+          ? resource.data.pinnedBy.toSet()
+          : [].toSet();
+
+        let newPins = (
+          "pinnedBy" in request.resource.data
+          && request.resource.data.pinnedBy is list
+        )
+          ? request.resource.data.pinnedBy.toSet()
+          : [].toSet();
+
+        return request.resource.data.pinnedBy is list
+          && newPins.size() == request.resource.data.pinnedBy.size()
+          && newPins.hasOnly(resource.data.participants)
+          && newPins.difference(oldPins).hasOnly([request.auth.uid])
+          && oldPins.difference(newPins).hasOnly([request.auth.uid]);
+      }
+
+      // チャット単体の取得。自分専用メモの未作成時の存在確認のみ追加許可。
+      allow get: if isSignedIn()
+        && (
+          chatId == "memo_" + request.auth.uid
+          || isChatParticipant()
+          || isAdmin()
+        );
+
+      // チャット一覧・クエリは従来どおり参加者または管理者のみ。
+      allow list: if isSignedIn()
+        && (
+          isChatParticipant()
+          || isAdmin()
+        );
+
+      // チャット作成
+      allow create: if isSignedIn()
+        && validNewChat();
+
+      // チャット更新
+      allow update: if isChatParticipant()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            "participants",
+            "participantProfiles",
+            "unreadCounts",
+            "lastReadAt",
+            "lastMessage",
+            "lastMessageAt",
+            "updatedAt",
+            "groupName",
+            "pinnedBy"
+          ])
+
+        // メンバー追加以外のparticipants変更は禁止
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["participants"])
+          || isGroupMemberAddition()
+        )
+
+        // プロフィール変更はDM更新または正規メンバー追加のみ
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["participantProfiles"])
+          || (
+            isGroupMemberAddition()
+            || validDirectProfileRefresh()
+          )
+        )
+
+        // 未読数の変更を検証
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["unreadCounts"])
+          || validUnreadCountsUpdate()
+        )
+
+        // 既読時刻の変更を検証
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["lastReadAt"])
+          || validLastReadAtUpdate()
+        )
+
+        // ピン留めの変更を検証
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["pinnedBy"])
+          || validPinnedByUpdate()
+        )
+
+        // グループ名
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["groupName"])
+          || (
+            resource.data.type == "group"
+            && request.resource.data.groupName is string
+            && request.resource.data.groupName.size() > 0
+            && request.resource.data.groupName.size() <= 120
+          )
+        )
+
+        // 最終メッセージ
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["lastMessage"])
+          || (
+            request.resource.data.lastMessage is string
+            && request.resource.data.lastMessage.size() <= 10000
+          )
+        )
+
+        // 最終メッセージ時刻
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["lastMessageAt"])
+          || (
+            request.resource.data.lastMessageAt is string
+            && request.resource.data.diff(resource.data)
+              .affectedKeys().hasAll([
+                "lastMessage",
+                "updatedAt"
+              ])
+          )
+        )
+
+        // 更新時刻
+        && (
+          !request.resource.data.diff(resource.data)
+            .affectedKeys().hasAny(["updatedAt"])
+          || request.resource.data.updatedAt is string
+        );
+
+      // チャット削除は管理者のみ
+      allow delete: if isAdmin();
+
+      // =====================================
+      // LIMEメッセージ
+      // =====================================
+
+      match /messages/{msgId} {
+
+        function isParentChatParticipant() {
+          let chatPath =
+            /databases/$(database)/documents/portal_lime_chats/$(chatId);
+
+          return isSignedIn()
+            && exists(chatPath)
+            && request.auth.uid in get(chatPath).data.participants;
+        }
+
+        // メッセージ閲覧
+        allow read: if isParentChatParticipant()
+          || isAdmin();
+
+        // メッセージ送信
+        allow create: if isParentChatParticipant()
+          && request.resource.data.keys().hasOnly([
+            "senderUid",
+            "text",
+            "readBy",
+            "createdAt"
+          ])
+          && request.resource.data.keys().hasAll([
+            "senderUid",
+            "text",
+            "readBy",
+            "createdAt"
+          ])
+          && request.resource.data.senderUid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 10000
+          && request.resource.data.readBy is list
+          && request.resource.data.readBy.size() == 1
+          && request.resource.data.readBy[0] == request.auth.uid
+          && request.resource.data.createdAt is string;
+
+        // 送信者本人による送信取消だけを許可
+        allow update: if isParentChatParticipant()
+          && resource.data.senderUid == request.auth.uid
+          && (
+            !("isWithdrawn" in resource.data)
+            || resource.data.isWithdrawn != true
+          )
+          && request.resource.data.senderUid
+            == resource.data.senderUid
+          && request.resource.data.keys().hasOnly([
+            "senderUid",
+            "text",
+            "readBy",
+            "createdAt",
+            "isWithdrawn",
+            "withdrawnByUid",
+            "withdrawnByName",
+            "withdrawnAt"
+          ])
+          && request.resource.data.diff(resource.data)
+            .affectedKeys()
+            .hasOnly([
+              "text",
+              "isWithdrawn",
+              "withdrawnByUid",
+              "withdrawnByName",
+              "withdrawnAt"
+            ])
+          && request.resource.data.text == ""
+          && request.resource.data.isWithdrawn == true
+          && request.resource.data.withdrawnByUid == request.auth.uid
+          && request.resource.data.withdrawnByName is string
+          && request.resource.data.withdrawnByName.size() <= 80
+          && request.resource.data.withdrawnAt is string;
+      }
+    }
+
+    // =====================================
+    // 登録済みアプリ
+    // =====================================
+
+    match /portal_apps/{appId} {
+
+      function validAppData() {
+        return request.resource.data.keys().hasOnly([
+          "name",
+          "url",
+          "description",
+          "emoji",
+          "gradient",
+          "iconImage",
+          "requesterId",
+          "requesterUid",
+          "approvedBy",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 2048
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.emoji is string
+        && request.resource.data.emoji.size() <= 20
+        && request.resource.data.gradient is string
+        && request.resource.data.gradient.size() <= 500
+        && request.resource.data.iconImage is string
+        && request.resource.data.iconImage.size() <= 900000
+        && request.resource.data.requesterId is string
+        && request.resource.data.requesterUid is string
+        && request.resource.data.createdAt is string
+        && request.resource.data.updatedAt is string;
+      }
+
+      // 登録済みアプリは全員閲覧可能
+      allow read: if true;
+
+      // 管理者によるアプリ登録
+      allow create: if isAdmin()
+        && validAppData();
+
+      // 管理者によるアプリ削除
+      allow delete: if isAdmin();
+
+      // 管理者または申請者による編集
+      allow update: if (
+        isAdmin()
+        && validAppData()
+      )
+      || (
+        isSignedIn()
+        && resource.data.requesterUid == request.auth.uid
+        && request.resource.data.requesterUid
+          == resource.data.requesterUid
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            "name",
+            "url",
+            "description",
+            "emoji",
+            "gradient",
+            "iconImage",
+            "updatedAt"
+          ])
+        && validAppData()
+      );
+    }
+
+    // =====================================
+    // アプリ登録申請
+    // =====================================
+
+    match /portal_app_requests/{reqId} {
+
+      // ログインユーザーによる申請
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          "name",
+          "url",
+          "description",
+          "emoji",
+          "gradient",
+          "iconImage",
+          "requesterId",
+          "requesterUid",
+          "status",
+          "createdAt"
+        ])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 100
+        && request.resource.data.url is string
+        && request.resource.data.url.size() <= 2048
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1000
+        && request.resource.data.emoji is string
+        && request.resource.data.emoji.size() <= 20
+        && request.resource.data.gradient is string
+        && request.resource.data.gradient.size() <= 500
+        && request.resource.data.iconImage is string
+        && request.resource.data.iconImage.size() <= 900000
+        && request.resource.data.requesterId is string
+        && request.resource.data.requesterUid == request.auth.uid
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt is string;
+
+      // 管理者のみ申請一覧を閲覧
+      allow read: if isAdmin();
+
+      // 管理者による承認
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            "status",
+            "approvedAt",
+            "publishedAppId"
+          ])
+        && request.resource.data.requesterUid
+          == resource.data.requesterUid
+        && request.resource.data.status == "approved"
+        && request.resource.data.approvedAt is string
+        && request.resource.data.publishedAppId is string;
+
+      // 管理者による却下・削除
+      allow delete: if isAdmin();
+    }
+
+    // =====================================
+    // Portal Music
+    // =====================================
+
+    match /portal_music_tracks/{trackId} {
+
+      // ログインユーザーは曲情報を閲覧可能
+      allow read: if isSignedIn();
+
+      // 曲の登録
+      allow create: if isSignedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          "title",
+          "artist",
+          "album",
+          "description",
+          "storageKey",
+          "contentType",
+          "size",
+          "durationSeconds",
+          "coverDataUrl",
+          "ownerUid",
+          "ownerName",
+          "createdAt"
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.artist is string
+        && request.resource.data.artist.size() > 0
+        && request.resource.data.artist.size() <= 120
+        && request.resource.data.album is string
+        && request.resource.data.album.size() <= 120
+        && (
+          !("description" in request.resource.data)
+          || (
+            request.resource.data.description is string
+            && request.resource.data.description.size() <= 240
+          )
+        )
+        && request.resource.data.storageKey is string
+        && request.resource.data.storageKey.matches(
+          '^tracks/' + request.auth.uid + '/[A-Za-z0-9._-]{1,180}$'
+        )
+        && request.resource.data.contentType is string
+        && request.resource.data.contentType.matches(
+          '^audio/[A-Za-z0-9.+-]{1,50}$'
+        )
+        && request.resource.data.size is int
+        && request.resource.data.size > 0
+        && request.resource.data.size <= 104857600
+        && request.resource.data.durationSeconds is number
+        && request.resource.data.durationSeconds >= 0
+        && request.resource.data.coverDataUrl is string
+        && request.resource.data.coverDataUrl.size() <= 900000
+        && request.resource.data.ownerName is string
+        && request.resource.data.ownerName.size() <= 80
+        && request.resource.data.createdAt is string;
+
+      // 投稿者本人のみ曲情報・ジャケット画像を編集可能
+      allow update: if isSignedIn()
+        && resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.storageKey == resource.data.storageKey
+        && request.resource.data.keys().hasOnly([
+          "title",
+          "artist",
+          "album",
+          "description",
+          "storageKey",
+          "contentType",
+          "size",
+          "durationSeconds",
+          "coverDataUrl",
+          "ownerUid",
+          "ownerName",
+          "createdAt",
+          "updatedAt"
+        ])
+        && request.resource.data.diff(resource.data)
+          .affectedKeys()
+          .hasOnly([
+            "title",
+            "artist",
+            "album",
+            "description",
+            "coverDataUrl",
+            "updatedAt"
+          ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 120
+        && request.resource.data.artist is string
+        && request.resource.data.artist.size() > 0
+        && request.resource.data.artist.size() <= 120
+        && request.resource.data.album is string
+        && request.resource.data.album.size() <= 120
+        && (
+          !("description" in request.resource.data)
+          || (
+            request.resource.data.description is string
+            && request.resource.data.description.size() <= 240
+          )
+        )
+        && request.resource.data.coverDataUrl is string
+        && request.resource.data.coverDataUrl.size() <= 900000
+        && request.resource.data.updatedAt is string;
+
+      // 投稿者本人または管理者のみ削除可能
+      allow delete: if isSignedIn()
+        && (
+          resource.data.ownerUid == request.auth.uid
+          || isAdmin()
+        );
+    }
+  }
+}

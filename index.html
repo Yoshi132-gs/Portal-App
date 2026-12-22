@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.8.1</title>
+  <title>Portal App v1.8.2</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -2250,12 +2250,34 @@
       if (!currentUser) return;
       try {
         const cleanId = displayCustomIdForUser(currentUser, window.currentCustomId);
-        const role = roleForAuthUser(currentUser);
+        const authRole = roleForAuthUser(currentUser);
+        const userRef = doc(db, "portal_users", currentUser.uid);
+        const existingUserSnap = await getDoc(userRef);
+        const isCreating = !existingUserSnap.exists();
+        const nowIso = new Date().toISOString();
+
+        // Existing role is immutable in Firestore Rules. Do not resend it on updates.
         const payload = {
           customId: cleanId,
-          role,
-          updatedAt: new Date().toISOString()
+          updatedAt: nowIso
         };
+
+        if (isCreating) {
+          // Client-side creation is intentionally limited to ordinary users.
+          // An admin document must be provisioned by a trusted administrator.
+          if (authRole !== "user") {
+            throw new Error("PORTAL_USER_DOC_MISSING_ADMIN");
+          }
+          payload.role = "user";
+          payload.createdAt = nowIso;
+          payload.avatarDataUrl = state.avatarDataUrl !== undefined
+            ? state.avatarDataUrl
+            : (window.currentUserProfile?.avatarDataUrl || "");
+          payload.limeName = state.limeName !== undefined
+            ? state.limeName
+            : (window.currentUserProfile?.limeName || cleanId);
+        }
+
         if (state.layout !== undefined) payload.layout = state.layout;
         if (state.layoutUpdatedAt !== undefined) payload.layoutUpdatedAt = state.layoutUpdatedAt;
         if (state.wallpaper !== undefined) payload.wallpaper = state.wallpaper;
@@ -2264,15 +2286,23 @@
         if (state.limeName !== undefined) payload.limeName = state.limeName;
         if (state.clockFont !== undefined) payload.clockFont = state.clockFont;
 
-        await setDoc(doc(db, "portal_users", currentUser.uid), payload, { merge: true });
+        await setDoc(userRef, payload, { merge: true });
 
-        if (state.avatarDataUrl !== undefined || state.limeName !== undefined) {
-          await syncPublicProfile(currentUser.uid, {
-            customId: cleanId,
-            role,
-            avatarDataUrl: state.avatarDataUrl !== undefined ? state.avatarDataUrl : window.currentUserProfile?.avatarDataUrl,
-            limeName: state.limeName !== undefined ? state.limeName : window.currentUserProfile?.limeName
-          });
+        if (isCreating || state.avatarDataUrl !== undefined || state.limeName !== undefined) {
+          try {
+            await syncPublicProfile(currentUser.uid, {
+              customId: cleanId,
+              role: authRole,
+              avatarDataUrl: payload.avatarDataUrl !== undefined
+                ? payload.avatarDataUrl
+                : (window.currentUserProfile?.avatarDataUrl || ""),
+              limeName: payload.limeName !== undefined
+                ? payload.limeName
+                : (window.currentUserProfile?.limeName || cleanId)
+            });
+          } catch (profileErr) {
+            console.warn("公開プロフィール同期エラー（ユーザー設定の保存は完了）:", profileErr);
+          }
         }
       } catch (err) {
         console.error("クラウド保存エラー:", err);
@@ -2515,7 +2545,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.8.1';
+    const APP_VERSION = 'v1.8.2';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
