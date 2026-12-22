@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.7.8</title>
+  <title>Portal App v1.8.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1798,16 +1798,23 @@
       const cleanId = isSelf
         ? displayCustomIdForUser(authUser, data.customId || window.currentCustomId)
         : normalizeCustomId(data.customId || window.currentCustomId || "user");
+      const profileRef = doc(db, "portal_profiles", uid);
+      // Firestoreルールでは公開プロフィールのrole変更が禁止されているため、
+      // 既存プロフィールのroleを読み取り、その値を維持して他の項目だけ同期する。
+      const existingProfileSnap = await getDoc(profileRef);
+      const profileRole = existingProfileSnap.exists()
+        ? existingProfileSnap.data().role
+        : (isSelf ? roleForAuthUser(authUser) : "user");
       const payload = {
         uid,
         customId: cleanId,
         customIdLower: cleanId.toLowerCase(),
         limeName: data.limeName || cleanId,
         avatarDataUrl: data.avatarDataUrl !== undefined ? data.avatarDataUrl : (window.currentUserProfile?.avatarDataUrl || ""),
-        role: isSelf ? roleForAuthUser(authUser) : "user",
+        role: profileRole,
         updatedAt: new Date().toISOString()
       };
-      await setDoc(doc(db, "portal_profiles", uid), payload, { merge: true });
+      await setDoc(profileRef, payload, { merge: true });
       window.currentUserProfile = { ...(window.currentUserProfile || {}), ...payload };
       if (window.refreshUserAvatarUI) {
         window.refreshUserAvatarUI();
@@ -2510,7 +2517,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.7.9';
+    const APP_VERSION = 'v1.8.0';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
