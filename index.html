@@ -2431,10 +2431,16 @@
               avatarDataUrl: data.avatarDataUrl || "",
               role: window.currentUserRole
             };
-            await syncPublicProfile(user.uid, window.currentUserProfile);
-
+            // 壁紙・レイアウトなどのユーザー設定を先に復元する。
+            // 公開プロフィール同期の失敗でクラウド設定の復元を止めない。
             if (window.applyCloudState) {
               window.applyCloudState(data);
+            }
+
+            try {
+              await syncPublicProfile(user.uid, window.currentUserProfile);
+            } catch (profileErr) {
+              console.warn("公開プロフィール同期エラー（ユーザー設定の復元は完了）:", profileErr);
             }
           } else {
             const initialState = window.getCurrentPortalState ? window.getCurrentPortalState() : { layout: [], wallpaper: null };
@@ -2448,12 +2454,16 @@
               limeName: cleanId,
               updatedAt: new Date().toISOString()
             }, { merge: true });
-            await syncPublicProfile(user.uid, {
-              customId: cleanId,
-              role: window.currentUserRole,
-              avatarDataUrl: "",
-              limeName: cleanId
-            });
+            try {
+              await syncPublicProfile(user.uid, {
+                customId: cleanId,
+                role: window.currentUserRole,
+                avatarDataUrl: "",
+                limeName: cleanId
+              });
+            } catch (profileErr) {
+              console.warn("初期公開プロフィール同期エラー（ユーザー設定の作成は完了）:", profileErr);
+            }
           }
           // クラウド設定の読み込み・初期作成が完了してから公開アプリを自動追加する。
           portalUserStateLoaded = true;
