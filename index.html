@@ -2500,7 +2500,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.7.8';
+    const APP_VERSION = 'v1.7.9';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -4907,7 +4907,7 @@
     let loginLockoutTimer = null;
 
     function getLoginLockoutStorageKey(rawId) {
-      const cleanId = normalizeCustomId(rawId).toLowerCase();
+      const cleanId = String(rawId || "").trim().replace(/^@+/, "").toLowerCase();
       return cleanId ? LOGIN_LOCKOUT_STORAGE_PREFIX + cleanId : "";
     }
 
