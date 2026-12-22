@@ -445,13 +445,16 @@ service cloud.firestore {
           );
       }
 
-      // 最終既読時刻は自分のUIDの項目だけ更新可能
+      // 最終既読時刻は自分のUIDの項目だけ更新可能。
+      // 既存チャットにlastReadAtがない場合は空Mapとして比較する。
       function validLastReadAtUpdate() {
+        let oldLastReadAt = resource.data.get("lastReadAt", {});
         return request.resource.data.lastReadAt is map
+          && oldLastReadAt is map
           && request.resource.data.lastReadAt.keys().toSet()
             .hasOnly(resource.data.participants.toSet())
           && request.resource.data.lastReadAt.diff(
-            resource.data.lastReadAt
+            oldLastReadAt
           ).affectedKeys().hasOnly([request.auth.uid])
           && request.resource.data.lastReadAt[request.auth.uid] is string;
       }
