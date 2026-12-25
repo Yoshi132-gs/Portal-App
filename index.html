@@ -1364,7 +1364,7 @@
           </div>
 
           <div>
-            <label for="authPasswordInput" class="block text-xs font-medium text-slate-300 mb-1">パスワード（6文字以上）</label>
+            <label id="authPasswordLabel" for="authPasswordInput" class="block text-xs font-medium text-slate-300 mb-1">パスワード（6文字以上）</label>
             <input
               id="authPasswordInput"
               type="password"
@@ -1675,6 +1675,7 @@
       where,
       getDocs,
       increment,
+      writeBatch,
       arrayUnion,
       arrayRemove
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -1836,8 +1837,17 @@
       // Firestoreルールでは公開プロフィールのrole変更が禁止されているため、
       // 既存プロフィールのroleを読み取り、その値を維持して他の項目だけ同期する。
       const existingProfileSnap = await getDoc(profileRef);
-      const profileRole = existingProfileSnap.exists()
+      const existingRole = existingProfileSnap.exists()
         ? existingProfileSnap.data().role
+        : null;
+      if (existingProfileSnap.exists() && existingRole !== "user" && existingRole !== "admin" && existingRole !== undefined) {
+        const err = new Error("PROFILE_ROLE_MIGRATION_REQUIRED");
+        err.code = "custom/profile-role-migration-required";
+        throw err;
+      }
+      // roleがない旧形式プロフィールは、Auth由来の正規roleを一度だけ補完する。
+      const profileRole = existingRole === "user" || existingRole === "admin"
+        ? existingRole
         : (isSelf ? roleForAuthUser(authUser) : "user");
       const payload = {
         uid,
@@ -1999,7 +2009,11 @@
           window.onLimeChatsUpdated(chats);
         }
       }, (err) => {
-        console.warn("LIMEチャット一覧購読エラー:", err);
+        console.warn("LIMEチャット一覧購読エラー:", {
+          code: err?.code || "unknown",
+          message: err?.message || String(err),
+          uid
+        });
       });
     }
 
@@ -2180,7 +2194,9 @@
       const noticeText = `${actorName}が${addedProf.limeName}をグループに追加しました`;
       const nowIso = new Date().toISOString();
 
-      await updateDoc(chatRef, {
+      const messageRef = doc(collection(db, "portal_lime_chats", chatId, "messages"));
+      const batch = writeBatch(db);
+      batch.update(chatRef, {
         participants: nextParticipants,
         [`participantProfiles.${addedProf.uid}`]: addedProf,
         [`unreadCounts.${addedProf.uid}`]: 0,
@@ -2188,13 +2204,13 @@
         lastMessageAt: nowIso,
         updatedAt: nowIso
       });
-
-      await addDoc(collection(db, "portal_lime_chats", chatId, "messages"), {
+      batch.set(messageRef, {
         senderUid: currentUser.uid,
         text: noticeText,
         readBy: [currentUser.uid],
         createdAt: nowIso
       });
+      await batch.commit();
     };
 
     // 既存グループ名の更新
@@ -2216,13 +2232,6 @@
       if (!trimmed) return;
       const nowIso = new Date().toISOString();
 
-      await addDoc(collection(db, "portal_lime_chats", chatId, "messages"), {
-        senderUid: currentUser.uid,
-        text: trimmed,
-        readBy: [currentUser.uid],
-        createdAt: nowIso
-      });
-
       const chatRef = doc(db, "portal_lime_chats", chatId);
       const chatSnap = await getDoc(chatRef);
       const chatData = chatSnap.exists() ? chatSnap.data() : {};
@@ -2241,7 +2250,16 @@
         });
       }
 
-      await updateDoc(chatRef, updates);
+      const messageRef = doc(collection(db, "portal_lime_chats", chatId, "messages"));
+      const batch = writeBatch(db);
+      batch.set(messageRef, {
+        senderUid: currentUser.uid,
+        text: trimmed,
+        readBy: [currentUser.uid],
+        createdAt: nowIso
+      });
+      batch.update(chatRef, updates);
+      await batch.commit();
     };
 
     window.setLimeChatPinnedInCloud = async function (chatId, pinned) {
@@ -2290,20 +2308,20 @@
         const isCreating = !existingUserSnap.exists();
         const nowIso = new Date().toISOString();
 
-        // Existing role is immutable in Firestore Rules. Do not resend it on updates.
+        // roleはAuth由来の値と一致する場合だけ作成・旧形式移行する。
+        // 一度保存済みのroleは更新しない。
+        const existingRole = existingUserSnap.exists()
+          ? existingUserSnap.data().role
+          : null;
+        const needsRoleMigration = existingUserSnap.exists() && existingRole === undefined;
         const payload = {
           customId: cleanId,
           updatedAt: nowIso
         };
 
-        if (isCreating) {
-          // Client-side creation is intentionally limited to ordinary users.
-          // An admin document must be provisioned by a trusted administrator.
-          if (authRole !== "user") {
-            throw new Error("PORTAL_USER_DOC_MISSING_ADMIN");
-          }
-          payload.role = "user";
-          payload.createdAt = nowIso;
+        if (isCreating || needsRoleMigration) {
+          payload.role = authRole;
+          if (isCreating) payload.createdAt = nowIso;
           payload.avatarDataUrl = state.avatarDataUrl !== undefined
             ? state.avatarDataUrl
             : (window.currentUserProfile?.avatarDataUrl || "");
@@ -2430,6 +2448,11 @@
       const internalEmail = customIdToInternalEmail(cleanId);
 
       if (mode === "register") {
+        if (password.length < 10) {
+          const err = new Error("PASSWORD_TOO_SHORT");
+          err.code = "custom/password-too-short";
+          throw err;
+        }
         const cred = await createUserWithEmailAndPassword(auth, internalEmail, password);
         await updateProfile(cred.user, { displayName: cleanId });
 
@@ -2515,18 +2538,19 @@
             const initialState = window.getCurrentPortalState ? window.getCurrentPortalState() : { layout: [], wallpaper: null };
             await setDoc(doc(db, "portal_users", user.uid), {
               customId: cleanId,
-              role: window.currentUserRole,
+              role: roleForAuthUser(user),
               layout: initialState.layout,
               wallpaper: initialState.wallpaper,
               hiddenDynamicAppIds: initialState.hiddenDynamicAppIds || [],
               avatarDataUrl: "",
               limeName: cleanId,
+              createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString()
             }, { merge: true });
             try {
               await syncPublicProfile(user.uid, {
                 customId: cleanId,
-                role: window.currentUserRole,
+                role: roleForAuthUser(user),
                 avatarDataUrl: "",
                 limeName: cleanId
               });
@@ -4969,12 +4993,16 @@
         tabReg?.classList.add("bg-slate-700", "text-white", "shadow");
         tabReg?.classList.remove("text-slate-400");
         if (submitBtn) submitBtn.textContent = "新規登録する";
+        document.getElementById("authPasswordLabel").textContent = "パスワード（新規登録は10文字以上）";
+        document.getElementById("authPasswordInput").autocomplete = "new-password";
       } else {
         tabReg?.classList.remove("bg-slate-700", "text-white", "shadow");
         tabReg?.classList.add("text-slate-400");
         tabLogin?.classList.add("bg-slate-700", "text-white", "shadow");
         tabLogin?.classList.remove("text-slate-400");
         if (submitBtn) submitBtn.textContent = "ログインする";
+        document.getElementById("authPasswordLabel").textContent = "パスワード（6文字以上）";
+        document.getElementById("authPasswordInput").autocomplete = "current-password";
       }
       updateLoginLockoutUI();
     }
@@ -5086,9 +5114,10 @@
         }
       }
 
-      if (!rawId || password.length < 6) {
+      const minimumPasswordLength = authMode === "register" ? 10 : 6;
+      if (!rawId || password.length < minimumPasswordLength) {
         if (errEl) {
-          errEl.textContent = "専用ID（3〜24文字の英数字）と6文字以上のパスワードを入力してください。";
+          errEl.textContent = `専用ID（3〜24文字の英数字）と${minimumPasswordLength}文字以上のパスワードを入力してください。`;
           errEl.classList.remove("hidden");
         }
         return;
@@ -5113,7 +5142,9 @@
         if (err.code === "custom/invalid-id") {
           msg = "専用IDは3〜24文字の半角英数字・ハイフン・アンダースコアで入力してください。";
         } else if (err.code === "auth/email-already-in-use") {
-          msg = "この専用IDはすでに登録されています。";
+          msg = "登録を完了できませんでした。入力内容をご確認ください。";
+        } else if (err.code === "custom/password-too-short") {
+          msg = "新規登録のパスワードは10文字以上で設定してください。";
         } else if (err.code === "auth/invalid-credential" || err.code === "auth/wrong-password" || err.code === "auth/user-not-found") {
           msg = "専用IDまたはパスワードが正しくありません。";
           if (authMode === "login") {
@@ -5131,7 +5162,9 @@
           updateLoginLockoutUI();
           return;
         } else if (err.code === "auth/weak-password") {
-          msg = "パスワードは6文字以上で設定してください。";
+          msg = authMode === "register"
+            ? "新規登録のパスワードは10文字以上で設定してください。"
+            : "パスワードを確認してください。";
         } else if (err.code) {
           msg = `エラー (${err.code}): ${err.message}`;
         }

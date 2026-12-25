@@ -23,15 +23,17 @@ service cloud.firestore {
           == request.auth.token.email.split('@')[0].lower();
     }
 
-    // 管理者はportal_usersのroleで判定
+    // 管理者判定はクライアントが変更できるFirestore文書ではなく、
+    // Firebase Authの専用メールアドレスからのみ行う。
     function isAdmin() {
       return isSignedIn()
-        && exists(
-          /databases/$(database)/documents/portal_users/$(request.auth.uid)
-        )
-        && get(
-          /databases/$(database)/documents/portal_users/$(request.auth.uid)
-        ).data.role == "admin";
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == "yoshi132@portal.local";
+    }
+
+    function hasExpectedPortalRole(value) {
+      return (isAdmin() && value == "admin")
+        || (!isAdmin() && value == "user");
     }
 
     // =====================================
@@ -67,7 +69,7 @@ service cloud.firestore {
         && request.resource.data.customId.size() >= 3
         && request.resource.data.customId.size() <= 24
         && hasValidPortalAuthId(request.resource.data.customId)
-        && request.resource.data.role == "user"
+        && hasExpectedPortalRole(request.resource.data.role)
         && request.resource.data.avatarDataUrl is string
         && request.resource.data.avatarDataUrl.size() <= 900000
         && request.resource.data.limeName is string
@@ -82,7 +84,12 @@ service cloud.firestore {
       // roleは変更不可
       allow update: if isSignedIn()
         && request.auth.uid == userId
-        && request.resource.data.role == resource.data.role
+        && (
+          (("role" in resource.data)
+            && request.resource.data.role == resource.data.role)
+          || (!("role" in resource.data)
+            && hasExpectedPortalRole(request.resource.data.role))
+        )
         && request.resource.data.keys().hasOnly([
           "customId",
           "role",
@@ -100,6 +107,7 @@ service cloud.firestore {
           .affectedKeys()
           .hasOnly([
             "customId",
+            "role",
             "layout",
             "wallpaper",
             "hiddenDynamicAppIds",
@@ -169,13 +177,7 @@ service cloud.firestore {
       // Admin role may only be assigned at creation by an existing admin.
       function validProfileData() {
         return validProfileFields()
-        && (
-          request.resource.data.role == "user"
-          || (
-            request.resource.data.role == "admin"
-            && isAdmin()
-          )
-        );
+        && hasExpectedPortalRole(request.resource.data.role);
       }
 
       allow read: if isSignedIn();
@@ -188,7 +190,12 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && request.auth.uid == userId
         && validProfileFields()
-        && request.resource.data.role == resource.data.role;
+        && (
+          (("role" in resource.data)
+            && request.resource.data.role == resource.data.role)
+          || (!("role" in resource.data)
+            && hasExpectedPortalRole(request.resource.data.role))
+        );
 
       allow delete: if isSignedIn()
         && (
