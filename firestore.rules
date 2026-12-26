@@ -111,8 +111,12 @@ service cloud.firestore {
           "layoutUpdatedAt",
           "clockFont"
         ])
+        // 通常の更新は許可済みフィールドだけに限定する。旧バージョンが
+        // 残した許可外フィールドについては、移行のための「削除」だけを許可する。
+        // 新規追加・値の変更は許可済みフィールドに限るので、任意のフィールドを
+        // 作成・書換えする権限にはならない。
         && request.resource.data.diff(resource.data)
-          .affectedKeys()
+          .addedKeys()
           .hasOnly([
             "customId",
             "role",
@@ -125,6 +129,37 @@ service cloud.firestore {
             "layoutUpdatedAt",
             "clockFont"
           ])
+        && request.resource.data.diff(resource.data)
+          .changedKeys()
+          .hasOnly([
+            "customId",
+            "role",
+            "layout",
+            "wallpaper",
+            "hiddenDynamicAppIds",
+            "avatarDataUrl",
+            "limeName",
+            "updatedAt",
+            "layoutUpdatedAt",
+            "clockFont"
+          ])
+        && request.resource.data.diff(resource.data)
+          .removedKeys()
+          .hasOnly(
+            resource.data.keys().toSet().difference([
+              "customId",
+              "role",
+              "layout",
+              "wallpaper",
+              "hiddenDynamicAppIds",
+              "avatarDataUrl",
+              "limeName",
+              "createdAt",
+              "updatedAt",
+              "layoutUpdatedAt",
+              "clockFont"
+            ].toSet())
+          )
         && request.resource.data.customId is string
         && request.resource.data.customId.size() >= 3
         && request.resource.data.customId.size() <= 24
