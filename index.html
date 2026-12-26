@@ -1677,7 +1677,8 @@
       increment,
       writeBatch,
       arrayUnion,
-      arrayRemove
+      arrayRemove,
+      deleteField
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -2350,6 +2351,30 @@
         if (state.limeName !== undefined) payload.limeName = state.limeName;
         if (state.clockFont !== undefined) payload.clockFont = state.clockFont;
 
+        // merge:true では旧バージョンの許可外フィールドが残る。ルールは
+        // 保存後のドキュメントを検証するため、旧フィールドを同じ書き込みで除去する。
+        // （Firestoreルール側では、この移行時の「許可外フィールドの削除」だけを許可する。）
+        const allowedUserFields = new Set([
+          "customId",
+          "role",
+          "layout",
+          "wallpaper",
+          "hiddenDynamicAppIds",
+          "avatarDataUrl",
+          "limeName",
+          "createdAt",
+          "updatedAt",
+          "layoutUpdatedAt",
+          "clockFont"
+        ]);
+        if (existingUserSnap.exists()) {
+          Object.keys(existingData)
+            .filter((field) => !allowedUserFields.has(field))
+            .forEach((field) => {
+              payload[field] = deleteField();
+            });
+        }
+
         await setDoc(userRef, payload, { merge: true });
 
         if (isCreating || state.avatarDataUrl !== undefined || state.limeName !== undefined) {
@@ -2370,6 +2395,7 @@
         }
       } catch (err) {
         console.error("クラウド保存エラー:", err);
+        throw err;
       }
     };
 
