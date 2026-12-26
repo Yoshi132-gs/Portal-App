@@ -2310,10 +2310,18 @@
 
         // roleはAuth由来の値と一致する場合だけ作成・旧形式移行する。
         // 一度保存済みのroleは更新しない。
-        const existingRole = existingUserSnap.exists()
-          ? existingUserSnap.data().role
-          : null;
-        const needsRoleMigration = existingUserSnap.exists() && existingRole === undefined;
+        const existingData = existingUserSnap.exists()
+          ? existingUserSnap.data()
+          : {};
+        const existingRole = existingData.role;
+        const needsRoleMigration = existingUserSnap.exists()
+          && existingRole !== "user"
+          && existingRole !== "admin";
+        const needsProfileFieldMigration = existingUserSnap.exists()
+          && (
+            typeof existingData.avatarDataUrl !== "string"
+            || typeof existingData.limeName !== "string"
+          );
         const payload = {
           customId: cleanId,
           updatedAt: nowIso
@@ -2321,7 +2329,11 @@
 
         if (isCreating || needsRoleMigration) {
           payload.role = authRole;
-          if (isCreating) payload.createdAt = nowIso;
+        }
+        if (isCreating) {
+          payload.createdAt = nowIso;
+        }
+        if (isCreating || needsProfileFieldMigration) {
           payload.avatarDataUrl = state.avatarDataUrl !== undefined
             ? state.avatarDataUrl
             : (window.currentUserProfile?.avatarDataUrl || "");

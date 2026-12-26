@@ -85,10 +85,18 @@ service cloud.firestore {
       allow update: if isSignedIn()
         && request.auth.uid == userId
         && (
-          (("role" in resource.data)
-            && request.resource.data.role == resource.data.role)
-          || (!("role" in resource.data)
-            && hasExpectedPortalRole(request.resource.data.role))
+          (
+            ("role" in resource.data)
+            && (resource.data.role == "user" || resource.data.role == "admin")
+            && request.resource.data.role == resource.data.role
+          )
+          || (
+            (
+              !("role" in resource.data)
+              || (resource.data.role != "user" && resource.data.role != "admin")
+            )
+            && hasExpectedPortalRole(request.resource.data.role)
+          )
         )
         && request.resource.data.keys().hasOnly([
           "customId",
@@ -191,10 +199,18 @@ service cloud.firestore {
         && request.auth.uid == userId
         && validProfileFields()
         && (
-          (("role" in resource.data)
-            && request.resource.data.role == resource.data.role)
-          || (!("role" in resource.data)
-            && hasExpectedPortalRole(request.resource.data.role))
+          (
+            ("role" in resource.data)
+            && (resource.data.role == "user" || resource.data.role == "admin")
+            && request.resource.data.role == resource.data.role
+          )
+          || (
+            (
+              !("role" in resource.data)
+              || (resource.data.role != "user" && resource.data.role != "admin")
+            )
+            && hasExpectedPortalRole(request.resource.data.role)
+          )
         );
 
       allow delete: if isSignedIn()
