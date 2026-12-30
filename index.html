@@ -2013,7 +2013,9 @@
         console.warn("LIMEチャット一覧購読エラー:", {
           code: err?.code || "unknown",
           message: err?.message || String(err),
-          uid
+          uid,
+          sdkAuthUid: auth.currentUser?.uid ?? null,
+          projectId: db.app?.options?.projectId ?? null
         });
       });
     }
