@@ -548,10 +548,11 @@ service cloud.firestore {
           || isAdmin()
         );
 
-      // チャット一覧・クエリは従来どおり参加者または管理者のみ。
+      // チャット一覧・クエリは参加者または管理者のみ。
+      // listルール内で参加者UIDを直接確認し、クエリ条件と一致させる。
       allow list: if isSignedIn()
         && (
-          isChatParticipant()
+          request.auth.uid in resource.data.participants
           || isAdmin()
         );
 
