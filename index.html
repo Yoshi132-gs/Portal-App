@@ -1808,12 +1808,14 @@
       if (![5, 7, 9].includes(n) || !Number.isInteger(m) || m < (2 ** n) - 1 || m > 100000 || !Number.isFinite(t) || t < 0 || t > 86400000) throw new Error("INVALID_SCORE");
       const cleanId = window.currentCustomId || "user";
       const scoreRef = doc(db, "portal_kagami_hanoi_scores", currentUser.uid + "_" + n + "_" + device);
-      const existing = await getDoc(scoreRef);
-      if (existing.exists()) {
-        const old = existing.data();
-        const oldMoves = Number(old.moves), oldTime = Number(old.elapsedMs ?? Number.POSITIVE_INFINITY);
-        if (oldMoves < m || (oldMoves === m && oldTime <= t)) return false;
-      }
+      // 旧形式の保存データも含め、同じ端末の自己ベストを比較する。
+      const allScores = await getDocs(collection(db, "portal_kagami_hanoi_scores"));
+      const oldDeviceBest = allScores.docs.map(d => d.data()).filter(x =>
+        x.uid === currentUser.uid && Number(x.diskCount) === n &&
+        (x.deviceType === "pc" ? "pc" : (x.deviceType === "mobile" || x.deviceType === "tablet" ? "mobile" : "unknown")) === device
+      ).sort((a,b) => Number(a.moves)-Number(b.moves) || Number(a.elapsedMs ?? Infinity)-Number(b.elapsedMs ?? Infinity))[0];
+      if (oldDeviceBest && (Number(oldDeviceBest.moves) < m ||
+        (Number(oldDeviceBest.moves) === m && Number(oldDeviceBest.elapsedMs ?? Infinity) <= t))) return false;
       await setDoc(scoreRef, {
         uid: currentUser.uid, customId: cleanId, diskCount: n, moves: m, elapsedMs: Math.round(t),
         deviceType: device, createdAt: new Date().toISOString()
