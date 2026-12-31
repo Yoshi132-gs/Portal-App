@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.9.2</title>
+  <title>Portal App v1.9.3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -237,6 +237,9 @@
 
     .christmas-wreath { display:none; position:relative; flex:0 0 auto; width:48px; height:48px; margin-left:10px; border:0; border-radius:50%; background:radial-gradient(circle at 50% 7%,#3da85e 0 5px,transparent 5.8px),radial-gradient(circle at 72% 13%,#23834a 0 5.5px,transparent 6.2px),radial-gradient(circle at 88% 30%,#43ad60 0 5px,transparent 5.8px),radial-gradient(circle at 93% 53%,#247d45 0 5.5px,transparent 6.2px),radial-gradient(circle at 82% 76%,#3ca45a 0 5px,transparent 5.8px),radial-gradient(circle at 63% 91%,#237b45 0 5.5px,transparent 6.2px),radial-gradient(circle at 39% 92%,#42a95d 0 5px,transparent 5.8px),radial-gradient(circle at 18% 77%,#247e47 0 5.5px,transparent 6.2px),radial-gradient(circle at 7% 53%,#3da85e 0 5px,transparent 5.8px),radial-gradient(circle at 12% 30%,#237b45 0 5.5px,transparent 6.2px),radial-gradient(circle at 29% 13%,#43ad60 0 5px,transparent 5.8px),radial-gradient(circle,rgba(15,45,35,.78) 0 38%,transparent 41%); filter:drop-shadow(0 1px 1px rgba(0,0,0,.25)); box-shadow:0 0 0 2px rgba(222,185,75,.85),0 3px 10px rgba(0,0,0,.28); }
     #homeViewport.christmas-mode .christmas-wreath { display:block; }
+    .newyear-header-icon { display:none; position:relative; flex:0 0 48px; width:48px; height:48px; margin-left:10px; filter:drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+    .newyear-header-icon.visible { display:block; }
+    .newyear-header-icon svg { display:block; width:100%; height:100%; }
     .christmas-wreath::before,.christmas-wreath::after { content:""; position:absolute; width:10px; height:7px; top:-7px; background:#c62828; border-radius:8px 8px 2px 2px; }
     .christmas-wreath::before { left:5px; transform:rotate(28deg); }
     .christmas-wreath::after { right:5px; transform:rotate(-28deg); }
@@ -474,6 +477,27 @@
         <div id="clockDate" class="text-xs sm:text-sm text-slate-200/90 font-medium drop-shadow">1月1日 (月)</div>
         </div>
         <div class="christmas-wreath" aria-hidden="true"></div>
+        <div id="newYearSoba" class="newyear-header-icon" role="img" aria-label="年越しそば">
+          <svg viewBox="0 0 52 48" aria-hidden="true">
+            <path d="M5 21 Q26 15 47 21 L42 37 Q26 45 10 37 Z" fill="#b94b35" stroke="#793126" stroke-width="1.5"/>
+            <path d="M6 21 Q26 15 46 21 Q43 27 26 27 Q9 27 6 21Z" fill="#f1d9a8" stroke="#9c6a3b" stroke-width="1.2"/>
+            <path d="M11 21 Q17 17 23 22 T35 21 T42 21" fill="none" stroke="#c88b32" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M16 19 Q19 14 23 18 M27 19 Q31 13 35 18" fill="none" stroke="#6b4428" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M18 16 Q15 12 18 9 M27 15 Q24 10 28 7 M35 16 Q33 12 36 9" fill="none" stroke="#fff0cf" stroke-width="1.6" stroke-linecap="round"/>
+            <circle cx="37" cy="23" r="3" fill="#4b8a43"/>
+          </svg>
+        </div>
+        <div id="newYearKadomatsu" class="newyear-header-icon" role="img" aria-label="門松">
+          <svg viewBox="0 0 52 48" aria-hidden="true">
+            <path d="M7 39 L45 39 L42 46 L10 46 Z" fill="#b77a3d" stroke="#754522" stroke-width="1.2"/>
+            <path d="M13 38 L16 12 L23 38 Z" fill="#398b55" stroke="#21633c" stroke-width="1.2"/>
+            <path d="M20 38 L27 5 L34 38 Z" fill="#45a866" stroke="#21633c" stroke-width="1.2"/>
+            <path d="M30 38 L37 15 L42 38 Z" fill="#287747" stroke="#1b5835" stroke-width="1.2"/>
+            <path d="M16 13 L18 6 M27 6 L29 1 M37 15 L40 8" stroke="#d8b36a" stroke-width="2" stroke-linecap="round"/>
+            <path d="M9 33 Q26 28 43 33 L42 40 L10 40 Z" fill="#d7a34a" stroke="#98682d" stroke-width="1.2"/>
+            <path d="M13 35 L39 35 M16 38 L36 38" stroke="#8d5a28" stroke-width="1"/>
+          </svg>
+        </div>
       </div>
 
       <div class="flex items-center gap-2">
@@ -2674,7 +2698,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.9.2';
+    const APP_VERSION = 'v1.9.3';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -5667,11 +5691,17 @@
     // =========================================================
     function updateChristmasHomeTheme() {
       const now = new Date();
-      const isChristmasPeriod = now.getMonth() === 11 && now.getDate() >= 15 && now.getDate() <= 26;
+      const month = now.getMonth();
+      const day = now.getDate();
+      const isChristmasPeriod = month === 11 && day >= 15 && day <= 26;
+      const isNewYearSobaPeriod = month === 11 && (day === 30 || day === 31);
+      const isKadomatsuPeriod = month === 0 && day >= 1 && day <= 3;
       const home = document.getElementById("homeViewport");
       home?.classList.toggle("christmas-mode", isChristmasPeriod);
-      const noSnowPeriod = isChristmasPeriod && now.getDate() <= 19;
+      const noSnowPeriod = isChristmasPeriod && day <= 19;
       document.getElementById("christmasDecor")?.classList.toggle("christmas-no-snow", noSnowPeriod);
+      document.getElementById("newYearSoba")?.classList.toggle("visible", isNewYearSobaPeriod);
+      document.getElementById("newYearKadomatsu")?.classList.toggle("visible", isKadomatsuPeriod);
     }
 
     window.addEventListener("DOMContentLoaded", () => {
