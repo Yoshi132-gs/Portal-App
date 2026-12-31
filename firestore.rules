@@ -1008,7 +1008,9 @@ service cloud.firestore {
         && request.resource.data.customId.size() <= 24
         && request.resource.data.diskCount is int
         && request.resource.data.diskCount in [5, 7, 9]
-        && scoreId == request.auth.uid + "_" + string(request.resource.data.diskCount)
+        && request.resource.data.deviceType is string
+        && request.resource.data.deviceType in ["pc", "mobile"]
+        && scoreId == request.auth.uid + "_" + string(request.resource.data.diskCount) + "_" + request.resource.data.deviceType
         && request.resource.data.moves is int
         && request.resource.data.moves >= (request.resource.data.diskCount == 5 ? 31 : (request.resource.data.diskCount == 7 ? 127 : 511))
         && request.resource.data.moves <= 100000
@@ -1025,7 +1027,9 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.diskCount == resource.data.diskCount
-        && scoreId == request.auth.uid + "_" + string(request.resource.data.diskCount)
+        && request.resource.data.deviceType is string
+        && request.resource.data.deviceType in ["pc", "mobile"]
+        && scoreId == request.auth.uid + "_" + string(request.resource.data.diskCount) + "_" + request.resource.data.deviceType
         && request.resource.data.keys().hasOnly([
           "uid", "customId", "diskCount", "moves", "elapsedMs", "deviceType", "createdAt"
         ])
