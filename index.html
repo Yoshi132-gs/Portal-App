@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.11.8</title>
+  <title>Portal App v1.11.9</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -412,6 +412,31 @@
     .hanoi-card { background:rgba(255,255,255,.72); border:1px solid rgba(150,105,45,.18); border-radius:20px; box-shadow:0 8px 28px rgba(93,61,24,.08); }
     .hanoi-rod-area { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:16px; overflow-anchor:none; }
     #hanoiGameScreen { overflow-anchor:none; }
+    /* 鏡餅ハノイのタイトル・ランキング画面はスクロールなしで画面内に収める */
+    #kagamiHanoiContent { min-height:0; overflow:hidden; }
+    #kagamiHanoiContent > div { min-height:0; }
+    #hanoiTitleScreen { padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+    #hanoiRankingList > div > button { min-height:42px; }
+    @media (max-height: 760px) {
+      #kagamiHanoiContent > div { padding-top:8px; padding-bottom:8px; }
+      #hanoiTitleScreen { gap:10px; }
+      #hanoiTitleScreen > div:first-child { padding-top:0; }
+      #hanoiTitleScreen > div:first-child > div:first-child { font-size:2.25rem; line-height:1; margin-bottom:4px; }
+      #hanoiTitleScreen h1 { font-size:1.65rem; line-height:1.15; margin-top:4px; }
+      #hanoiTitleScreen h1 + p { margin-top:4px; }
+      #hanoiTitleScreen .hanoi-card { padding:10px 12px; }
+      #hanoiTitleScreen .hanoi-card p { margin-top:3px; }
+      #hanoiTitleScreen .hanoi-card .grid { margin-top:8px; }
+      #hanoiTitleScreen .hanoi-card button { padding-top:7px; padding-bottom:7px; }
+      #hanoiTitleScreen .hanoi-card > button { margin-top:8px; }
+      #hanoiRankingList { margin-top:6px; }
+      #hanoiRankingList > div > button { padding-top:5px; padding-bottom:5px; min-height:34px; }
+    }
+    @media (max-height: 620px) {
+      #hanoiTitleScreen > div:first-child { display:none; }
+      #hanoiTitleScreen { gap:7px; }
+      #hanoiTitleScreen .hanoi-card { padding:8px 10px; }
+    }
     .hanoi-board-stage { position:relative; }
     .hanoi-countdown { position:absolute; z-index:5; inset:0; display:flex; align-items:center; justify-content:center; border-radius:16px; background:rgba(66,45,32,.72); color:#fff8e7; font-size:clamp(42px,12vw,76px); font-weight:900; letter-spacing:.04em; text-shadow:0 4px 18px rgba(0,0,0,.35); pointer-events:none; }
     .hanoi-countdown.hidden { display:none; }
@@ -2796,7 +2821,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.11.8';
+    const APP_VERSION = 'v1.11.9';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -6065,12 +6090,17 @@
             line.append(deviceLabel, value);
             details.appendChild(line);
           });
-          row.addEventListener("click", () => {
+          row.style.cursor = "pointer";
+          row.setAttribute("aria-controls", "hanoi-rank-detail-" + index);
+          details.id = "hanoi-rank-detail-" + index;
+          // onclickで直接切り替え、端末やイベント委譲の差に左右されないようにする。
+          row.onclick = () => {
             const opening = details.classList.contains("hidden");
-            details.classList.toggle("hidden", !opening);
-            row.setAttribute("aria-expanded", String(opening));
+            if (opening) details.classList.remove("hidden");
+            else details.classList.add("hidden");
+            row.setAttribute("aria-expanded", opening ? "true" : "false");
             arrow.textContent = opening ? "詳細 ▴" : "詳細 ▾";
-          });
+          };
           wrapper.append(row, details);
           host.appendChild(wrapper);
         });
