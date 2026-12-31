@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.11.5</title>
+  <title>Portal App v1.11.6</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1801,9 +1801,10 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    window.saveKagamiHanoiScore = async function (diskCount, moves, elapsedMs) {
+    window.saveKagamiHanoiScore = async function (diskCount, moves, elapsedMs, deviceType = "unknown") {
       if (!currentUser) throw new Error("LOGIN_REQUIRED");
       const n = Number(diskCount), m = Number(moves), t = Number(elapsedMs);
+      const device = ["pc", "mobile", "tablet"].includes(deviceType) ? deviceType : "unknown";
       if (![5, 7, 9].includes(n) || !Number.isInteger(m) || m < (2 ** n) - 1 || m > 100000 || !Number.isFinite(t) || t < 0 || t > 86400000) throw new Error("INVALID_SCORE");
       const cleanId = window.currentCustomId || "user";
       const scoreRef = doc(db, "portal_kagami_hanoi_scores", currentUser.uid + "_" + n);
@@ -1815,7 +1816,7 @@
       }
       await setDoc(scoreRef, {
         uid: currentUser.uid, customId: cleanId, diskCount: n, moves: m, elapsedMs: Math.round(t),
-        createdAt: new Date().toISOString()
+        deviceType: device, createdAt: new Date().toISOString()
       });
       return true;
     };
@@ -2778,7 +2779,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.11.5';
+    const APP_VERSION = 'v1.11.6';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -5956,6 +5957,16 @@
       if (kagamiHanoiComplete) submitKagamiHanoiScore();
     }
 
+    function getKagamiHanoiDeviceType() {
+      const ua = navigator.userAgent || "";
+      if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return "tablet";
+      if (navigator.userAgentData && typeof navigator.userAgentData.mobile === "boolean") {
+        return navigator.userAgentData.mobile ? "mobile" : "pc";
+      }
+      if (/Android|iPhone|iPod|Windows Phone|Mobile/i.test(ua)) return "mobile";
+      return "pc";
+    }
+
     async function submitKagamiHanoiScore() {
       if (kagamiHanoiScoreSubmitted) return;
       kagamiHanoiScoreSubmitted = true;
@@ -5966,7 +5977,7 @@
       }
       if (status) status.textContent = "ランキングを保存しています…";
       try {
-        const isNewBest = await window.saveKagamiHanoiScore(kagamiHanoiDiskCount, kagamiHanoiMoves, kagamiHanoiElapsedMs);
+        const isNewBest = await window.saveKagamiHanoiScore(kagamiHanoiDiskCount, kagamiHanoiMoves, kagamiHanoiElapsedMs, getKagamiHanoiDeviceType());
         if (status) status.textContent = isNewBest ? "オンラインランキングに記録しました！" : "自己ベスト記録を更新できませんでした。";
         loadKagamiHanoiRanking(kagamiHanoiDiskCount);
       } catch (err) {
@@ -6002,12 +6013,24 @@
           name.className = "truncate font-semibold";
           name.textContent = "@" + String(item.customId || "user");
           left.append(rank, name);
+          const scoreArea = document.createElement("div");
+          scoreArea.className = "shrink-0 flex flex-col items-end gap-1";
           const score = document.createElement("span");
-          score.className = "shrink-0 font-black tabular-nums text-right";
+          score.className = "font-black tabular-nums text-right";
           const elapsed = Number(item.elapsedMs);
           const timeText = Number.isFinite(elapsed) ? (elapsed / 1000).toFixed(2) + "秒" : "タイム記録なし";
           score.textContent = Number(item.moves) + "回 / " + timeText;
-          row.append(left, score);
+          const device = document.createElement("span");
+          device.className = "text-[11px] font-semibold text-amber-800/75";
+          const deviceInfo = {
+            pc: ["🖥️", "PC"],
+            mobile: ["📱", "スマホ"],
+            tablet: ["▣", "タブレット"],
+            unknown: ["？", "端末不明"]
+          }[item.deviceType] || ["？", "端末不明"];
+          device.textContent = deviceInfo[0] + " " + deviceInfo[1];
+          scoreArea.append(score, device);
+          row.append(left, scoreArea);
           host.appendChild(row);
         });
       } catch (err) {
