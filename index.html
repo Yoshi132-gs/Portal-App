@@ -5904,14 +5904,9 @@
       kagamiHanoiCountdownTimer = setTimeout(() => {
         if (kagamiHanoiComplete) return;
         if (countdown) countdown.textContent = "GO!";
-        kagamiHanoiStartedAt = Date.now();
+        // GO表示では計測を開始せず、プレイヤーの最初の有効な操作で開始する。
         kagamiHanoiIsRunning = true;
         if (board) board.style.pointerEvents = "auto";
-        kagamiHanoiClockTimer = setInterval(() => {
-          if (!kagamiHanoiIsRunning || kagamiHanoiComplete) return;
-          const elapsed = Date.now() - kagamiHanoiStartedAt;
-          if (timer) timer.textContent = (elapsed / 1000).toFixed(2) + "秒";
-        }, 50);
         setTimeout(() => countdown?.classList.add("hidden"), 650);
       }, 1200);
     }
@@ -5925,6 +5920,16 @@
           return;
         }
         kagamiHanoiSelectedRod = rodIndex;
+        // Ready中の時間を除外し、最初に鏡餅を選んだ時点から計測する。
+        if (!kagamiHanoiStartedAt) {
+          kagamiHanoiStartedAt = Date.now();
+          const timer = document.getElementById("hanoiTimer");
+          kagamiHanoiClockTimer = setInterval(() => {
+            if (!kagamiHanoiIsRunning || kagamiHanoiComplete) return;
+            const elapsed = Date.now() - kagamiHanoiStartedAt;
+            if (timer) timer.textContent = (elapsed / 1000).toFixed(2) + "秒";
+          }, 50);
+        }
       } else if (source === rodIndex) {
         kagamiHanoiSelectedRod = null;
       } else {
