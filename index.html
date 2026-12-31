@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.11.6</title>
+  <title>Portal App v1.11.7</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1804,10 +1804,10 @@
     window.saveKagamiHanoiScore = async function (diskCount, moves, elapsedMs, deviceType = "unknown") {
       if (!currentUser) throw new Error("LOGIN_REQUIRED");
       const n = Number(diskCount), m = Number(moves), t = Number(elapsedMs);
-      const device = ["pc", "mobile", "tablet"].includes(deviceType) ? deviceType : "unknown";
+      const device = deviceType === "pc" ? "pc" : "mobile";
       if (![5, 7, 9].includes(n) || !Number.isInteger(m) || m < (2 ** n) - 1 || m > 100000 || !Number.isFinite(t) || t < 0 || t > 86400000) throw new Error("INVALID_SCORE");
       const cleanId = window.currentCustomId || "user";
-      const scoreRef = doc(db, "portal_kagami_hanoi_scores", currentUser.uid + "_" + n);
+      const scoreRef = doc(db, "portal_kagami_hanoi_scores", currentUser.uid + "_" + n + "_" + device);
       const existing = await getDoc(scoreRef);
       if (existing.exists()) {
         const old = existing.data();
@@ -1825,10 +1825,25 @@
       const n = Number(diskCount);
       if (![5, 7, 9].includes(n)) throw new Error("INVALID_EVENT");
       const snapshot = await getDocs(collection(db, "portal_kagami_hanoi_scores"));
-      return snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
-        .filter(x => Number(x.diskCount) === n && Number.isInteger(Number(x.moves)))
-        .sort((a, b) => Number(a.moves) - Number(b.moves) || Number(a.elapsedMs ?? Number.POSITIVE_INFINITY) - Number(b.elapsedMs ?? Number.POSITIVE_INFINITY) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")))
-        .slice(0, 50);
+      const records = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
+        .filter(x => Number(x.diskCount) === n && Number.isInteger(Number(x.moves)));
+      const byUser = new Map();
+      records.forEach(record => {
+        const uid = String(record.uid || record.id);
+        const device = record.deviceType === "pc" ? "pc" : (record.deviceType === "mobile" || record.deviceType === "tablet" ? "mobile" : "unknown");
+        if (!byUser.has(uid)) byUser.set(uid, { uid, customId: record.customId || "user", records: {} });
+        const group = byUser.get(uid);
+        const previous = group.records[device];
+        if (!previous || Number(record.moves) < Number(previous.moves) ||
+          (Number(record.moves) === Number(previous.moves) && Number(record.elapsedMs ?? Infinity) < Number(previous.elapsedMs ?? Infinity))) {
+          group.records[device] = { ...record, deviceType: device };
+        }
+      });
+      return [...byUser.values()].map(group => {
+        const available = Object.values(group.records);
+        const best = available.sort((a,b) => Number(a.moves)-Number(b.moves) || Number(a.elapsedMs ?? Infinity)-Number(b.elapsedMs ?? Infinity))[0];
+        return { ...group, ...best, records: group.records };
+      }).sort((a,b) => Number(a.moves)-Number(b.moves) || Number(a.elapsedMs ?? Infinity)-Number(b.elapsedMs ?? Infinity) || String(a.createdAt || "").localeCompare(String(b.createdAt || ""))).slice(0,50);
     };
 
     let currentUser = null;
@@ -2779,7 +2794,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.11.6';
+    const APP_VERSION = 'v1.11.7';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -5959,7 +5974,7 @@
 
     function getKagamiHanoiDeviceType() {
       const ua = navigator.userAgent || "";
-      if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return "tablet";
+      if (/iPad|Tablet|PlayBook|Silk/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return "mobile";
       if (navigator.userAgentData && typeof navigator.userAgentData.mobile === "boolean") {
         return navigator.userAgentData.mobile ? "mobile" : "pc";
       }
@@ -6002,8 +6017,12 @@
           return;
         }
         rows.forEach((item, index) => {
-          const row = document.createElement("div");
-          row.className = "flex items-center justify-between gap-3 py-2 border-b border-amber-900/10";
+          const wrapper = document.createElement("div");
+          wrapper.className = "border-b border-amber-900/10";
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "w-full flex items-center justify-between gap-3 py-2 text-left hover:bg-amber-900/5 rounded-lg px-1";
+          row.setAttribute("aria-expanded", "false");
           const left = document.createElement("div");
           left.className = "min-w-0 flex items-center gap-2";
           const rank = document.createElement("span");
@@ -6020,18 +6039,38 @@
           const elapsed = Number(item.elapsedMs);
           const timeText = Number.isFinite(elapsed) ? (elapsed / 1000).toFixed(2) + "秒" : "タイム記録なし";
           score.textContent = Number(item.moves) + "回 / " + timeText;
-          const device = document.createElement("span");
-          device.className = "text-[11px] font-semibold text-amber-800/75";
-          const deviceInfo = {
-            pc: ["🖥️", "PC"],
-            mobile: ["📱", "スマホ"],
-            tablet: ["▣", "タブレット"],
-            unknown: ["？", "端末不明"]
-          }[item.deviceType] || ["？", "端末不明"];
-          device.textContent = deviceInfo[0] + " " + deviceInfo[1];
-          scoreArea.append(score, device);
+          const bestDevice = document.createElement("span");
+          bestDevice.className = "text-[11px] font-semibold text-amber-800/75";
+          bestDevice.textContent = item.deviceType === "pc" ? "🖥️ PC" : item.deviceType === "mobile" ? "📱 スマホ";
+          scoreArea.append(score, bestDevice);
+          const arrow = document.createElement("span");
+          arrow.className = "text-xs text-amber-800";
+          arrow.textContent = "詳細 ▾";
+          scoreArea.appendChild(arrow);
           row.append(left, scoreArea);
-          host.appendChild(row);
+          const details = document.createElement("div");
+          details.className = "hidden mx-2 mb-2 rounded-xl bg-amber-50/80 border border-amber-900/10 p-3 text-xs";
+          [["pc","🖥️ PC"],["mobile","📱 スマホ"]].forEach(([key,label]) => {
+            const record = item.records?.[key];
+            const line = document.createElement("div");
+            line.className = "flex justify-between gap-3 py-1";
+            const deviceLabel = document.createElement("span");
+            deviceLabel.className = "font-semibold";
+            deviceLabel.textContent = label;
+            const value = document.createElement("span");
+            value.className = "font-bold tabular-nums text-right";
+            value.textContent = record ? Number(record.moves) + "回 / " + (Number(record.elapsedMs)/1000).toFixed(2) + "秒" : "記録なし";
+            line.append(deviceLabel, value);
+            details.appendChild(line);
+          });
+          row.addEventListener("click", () => {
+            const opening = details.classList.contains("hidden");
+            details.classList.toggle("hidden", !opening);
+            row.setAttribute("aria-expanded", String(opening));
+            arrow.textContent = opening ? "詳細 ▴" : "詳細 ▾";
+          });
+          wrapper.append(row, details);
+          host.appendChild(wrapper);
         });
       } catch (err) {
         console.error("鏡餅ハノイのランキング読み込みに失敗:", err);
