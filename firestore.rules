@@ -989,5 +989,65 @@ service cloud.firestore {
           || isAdmin()
         );
     }
+
+    // =====================================
+    // 鏡餅ハノイ オンラインランキング
+    // =====================================
+    match /portal_kagami_hanoi_scores/{scoreId} {
+      // ランキング表示ではコレクション全体を取得するため、ログイン済みユーザーに読み取りを許可。
+      allow read: if isSignedIn();
+
+      // 自分のUID・種目ごとの記録だけ作成可能。
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly([
+          "uid", "customId", "diskCount", "moves", "elapsedMs", "createdAt"
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.customId is string
+        && request.resource.data.customId.size() >= 1
+        && request.resource.data.customId.size() <= 24
+        && request.resource.data.diskCount is int
+        && request.resource.data.diskCount in [5, 7, 9]
+        && scoreId == request.auth.uid + "_" + string(request.resource.data.diskCount)
+        && request.resource.data.moves is int
+        && request.resource.data.moves >= (request.resource.data.diskCount == 5 ? 31 : (request.resource.data.diskCount == 7 ? 127 : 511))
+        && request.resource.data.moves <= 100000
+        && request.resource.data.elapsedMs is int
+        && request.resource.data.elapsedMs >= 0
+        && request.resource.data.elapsedMs <= 86400000
+        && request.resource.data.createdAt is string;
+
+      // 本人の自己ベスト更新のみ許可。UIDと種目は変更不可。
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.diskCount == resource.data.diskCount
+        && scoreId == request.auth.uid + "_" + string(request.resource.data.diskCount)
+        && request.resource.data.keys().hasOnly([
+          "uid", "customId", "diskCount", "moves", "elapsedMs", "createdAt"
+        ])
+        && request.resource.data.customId is string
+        && request.resource.data.customId.size() >= 1
+        && request.resource.data.customId.size() <= 24
+        && request.resource.data.moves is int
+        && request.resource.data.moves >= (request.resource.data.diskCount == 5 ? 31 : (request.resource.data.diskCount == 7 ? 127 : 511))
+        && request.resource.data.moves <= 100000
+        && request.resource.data.elapsedMs is int
+        && request.resource.data.elapsedMs >= 0
+        && request.resource.data.elapsedMs <= 86400000
+        && request.resource.data.createdAt is string
+        && (
+          request.resource.data.moves < resource.data.moves
+          || (
+            request.resource.data.moves == resource.data.moves
+            && request.resource.data.elapsedMs < resource.data.elapsedMs
+          )
+        );
+
+      // ランキング記録の削除は許可しない。
+      allow delete: if false;
+    }
+
   }
 }
