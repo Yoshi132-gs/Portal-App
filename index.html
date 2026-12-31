@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.11.2</title>
+  <title>Portal App v1.11.3</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -658,7 +658,7 @@
             <section class="hanoi-card p-4 sm:p-5">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-base font-extrabold text-amber-950">オンラインランキング</h2>
-                <span class="text-[11px] text-amber-800">種目別・移動回数順</span>
+                <span class="text-[11px] text-amber-800">移動回数順・同数ならタイム順</span>
               </div>
               <div class="grid grid-cols-3 gap-2 mt-3">
                 <button class="hanoi-choice border border-amber-300 rounded-lg py-2 text-sm font-bold" data-rank-disks="5" aria-pressed="true" onclick="loadKagamiHanoiRanking(5)">5個</button>
@@ -1792,16 +1792,20 @@
     const auth = getAuth(app);
     const db = getFirestore(app);
 
-    window.saveKagamiHanoiScore = async function (diskCount, moves) {
+    window.saveKagamiHanoiScore = async function (diskCount, moves, elapsedMs) {
       if (!currentUser) throw new Error("LOGIN_REQUIRED");
-      const n = Number(diskCount), m = Number(moves);
-      if (![5, 7, 9].includes(n) || !Number.isInteger(m) || m < (2 ** n) - 1 || m > 100000) throw new Error("INVALID_SCORE");
+      const n = Number(diskCount), m = Number(moves), t = Number(elapsedMs);
+      if (![5, 7, 9].includes(n) || !Number.isInteger(m) || m < (2 ** n) - 1 || m > 100000 || !Number.isFinite(t) || t < 0 || t > 86400000) throw new Error("INVALID_SCORE");
       const cleanId = window.currentCustomId || "user";
       const scoreRef = doc(db, "portal_kagami_hanoi_scores", currentUser.uid + "_" + n);
       const existing = await getDoc(scoreRef);
-      if (existing.exists() && Number(existing.data().moves) <= m) return false;
+      if (existing.exists()) {
+        const old = existing.data();
+        const oldMoves = Number(old.moves), oldTime = Number(old.elapsedMs ?? Number.POSITIVE_INFINITY);
+        if (oldMoves < m || (oldMoves === m && oldTime <= t)) return false;
+      }
       await setDoc(scoreRef, {
-        uid: currentUser.uid, customId: cleanId, diskCount: n, moves: m,
+        uid: currentUser.uid, customId: cleanId, diskCount: n, moves: m, elapsedMs: Math.round(t),
         createdAt: new Date().toISOString()
       });
       return true;
@@ -1813,7 +1817,7 @@
       const snapshot = await getDocs(collection(db, "portal_kagami_hanoi_scores"));
       return snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
         .filter(x => Number(x.diskCount) === n && Number.isInteger(Number(x.moves)))
-        .sort((a, b) => Number(a.moves) - Number(b.moves) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")))
+        .sort((a, b) => Number(a.moves) - Number(b.moves) || Number(a.elapsedMs ?? Number.POSITIVE_INFINITY) - Number(b.elapsedMs ?? Number.POSITIVE_INFINITY) || String(a.createdAt || "").localeCompare(String(b.createdAt || "")))
         .slice(0, 50);
     };
 
@@ -2765,7 +2769,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.11.2';
+    const APP_VERSION = 'v1.11.3';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -5824,6 +5828,8 @@
     let kagamiHanoiMoves = 0;
     let kagamiHanoiComplete = false;
     let kagamiHanoiScoreSubmitted = false;
+    let kagamiHanoiStartedAt = 0;
+    let kagamiHanoiElapsedMs = 0;
 
     function openKagamiHanoiApp() {
       if (!isKagamiHanoiAvailable()) return;
@@ -5869,6 +5875,8 @@
       kagamiHanoiMoves = 0;
       kagamiHanoiComplete = false;
       kagamiHanoiScoreSubmitted = false;
+      kagamiHanoiStartedAt = Date.now();
+      kagamiHanoiElapsedMs = 0;
       const saveStatus = document.getElementById("hanoiScoreSaveStatus");
       if (saveStatus) saveStatus.textContent = "";
       renderKagamiHanoi();
@@ -5897,6 +5905,7 @@
         kagamiHanoiMoves += 1;
         kagamiHanoiSelectedRod = null;
         kagamiHanoiComplete = kagamiHanoiRods[2].length === kagamiHanoiDiskCount;
+        if (kagamiHanoiComplete) kagamiHanoiElapsedMs = Date.now() - kagamiHanoiStartedAt;
       }
       renderKagamiHanoi();
       if (kagamiHanoiComplete) submitKagamiHanoiScore();
@@ -5912,8 +5921,8 @@
       }
       if (status) status.textContent = "ランキングを保存しています…";
       try {
-        await window.saveKagamiHanoiScore(kagamiHanoiDiskCount, kagamiHanoiMoves);
-        if (status) status.textContent = "オンラインランキングに記録しました！";
+        const isNewBest = await window.saveKagamiHanoiScore(kagamiHanoiDiskCount, kagamiHanoiMoves, kagamiHanoiElapsedMs);
+        if (status) status.textContent = isNewBest ? "オンラインランキングに記録しました！" : "自己ベスト記録を更新できませんでした。";
         loadKagamiHanoiRanking(kagamiHanoiDiskCount);
       } catch (err) {
         console.error("鏡餅ハノイのランキング保存に失敗:", err);
@@ -5949,8 +5958,10 @@
           name.textContent = "@" + String(item.customId || "user");
           left.append(rank, name);
           const score = document.createElement("span");
-          score.className = "shrink-0 font-black tabular-nums";
-          score.textContent = Number(item.moves) + "回";
+          score.className = "shrink-0 font-black tabular-nums text-right";
+          const elapsed = Number(item.elapsedMs);
+          const timeText = Number.isFinite(elapsed) ? (elapsed / 1000).toFixed(2) + "秒" : "タイム記録なし";
+          score.textContent = Number(item.moves) + "回 / " + timeText;
           row.append(left, score);
           host.appendChild(row);
         });
