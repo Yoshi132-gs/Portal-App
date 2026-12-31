@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.11.3</title>
+  <title>Portal App v1.11.4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -410,7 +410,12 @@
     /* 鏡餅ハノイ：Portal App内蔵ビューア */
     .hanoi-shell { min-height:100%; color:#422d20; background:radial-gradient(circle at 50% 0%,#fff8e7,#f1dfbb 75%); }
     .hanoi-card { background:rgba(255,255,255,.72); border:1px solid rgba(150,105,45,.18); border-radius:20px; box-shadow:0 8px 28px rgba(93,61,24,.08); }
-    .hanoi-rod-area { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:16px; }
+    .hanoi-rod-area { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:16px; overflow-anchor:none; }
+    #hanoiGameScreen { overflow-anchor:none; }
+    .hanoi-board-stage { position:relative; }
+    .hanoi-countdown { position:absolute; z-index:5; inset:0; display:flex; align-items:center; justify-content:center; border-radius:16px; background:rgba(66,45,32,.72); color:#fff8e7; font-size:clamp(42px,12vw,76px); font-weight:900; letter-spacing:.04em; text-shadow:0 4px 18px rgba(0,0,0,.35); pointer-events:none; }
+    .hanoi-countdown.hidden { display:none; }
+    .hanoi-timer-value { font-variant-numeric:tabular-nums; white-space:nowrap; }
     .hanoi-rod { position:relative; min-width:0; height:clamp(230px,42vh,340px); display:flex; flex-direction:column-reverse; align-items:center; justify-content:flex-start; gap:3px; padding:0 2px 12px; border:1px solid #d9c39b; border-radius:16px; background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(232,211,174,.58)); cursor:pointer; touch-action:manipulation; }
     .hanoi-rod::before { content:""; position:absolute; z-index:0; bottom:12px; left:50%; transform:translateX(-50%); width:8px; height:calc(100% - 38px); border-radius:8px 8px 2px 2px; background:linear-gradient(90deg,#8b5a2b,#d6a45f,#8b5a2b); }
     .hanoi-rod::after { content:""; position:absolute; z-index:0; bottom:8px; left:8%; right:8%; height:12px; border-radius:50%; background:linear-gradient(#bd8545,#805022); }
@@ -675,10 +680,14 @@
             </div>
             <div class="hanoi-card p-3 sm:p-4 flex items-center justify-between gap-3">
               <div><div class="text-xs font-semibold text-amber-800">移動回数</div><div id="hanoiMoveCount" class="text-2xl font-black tabular-nums text-amber-950">0</div></div>
+              <div class="text-center"><div class="text-xs font-semibold text-amber-800">タイマー</div><div id="hanoiTimer" class="hanoi-timer-value text-xl font-black text-amber-950">0.00秒</div></div>
               <div id="hanoiStatus" class="text-xs sm:text-sm font-semibold text-amber-900 text-right" aria-live="polite">鏡餅がある棒を選んでください。</div>
               <button type="button" onclick="resetKagamiHanoi()" class="rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white">やり直す</button>
             </div>
-            <div id="hanoiBoard" class="hanoi-rod-area" aria-label="ハノイの塔の3本の棒"></div>
+            <div class="hanoi-board-stage">
+              <div id="hanoiBoard" class="hanoi-rod-area" aria-label="ハノイの塔の3本の棒"></div>
+              <div id="hanoiCountdown" class="hanoi-countdown">Ready?</div>
+            </div>
             <p class="text-center text-xs text-amber-900/75">棒をタップして鏡餅を選び、移動先の棒をタップします。大きい鏡餅は小さい鏡餅の上に置けません。</p>
             <div id="hanoiWinMessage" class="hidden hanoi-card p-4 text-center text-amber-950">
               <div class="text-2xl">🎉 クリア！</div><p class="mt-2 text-sm">すべて右の棒へ移動できました。</p><p id="hanoiScoreSaveStatus" class="mt-2 text-xs text-amber-800">ランキングを保存しています…</p>
@@ -2769,7 +2778,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.11.3';
+    const APP_VERSION = 'v1.11.4';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -5830,6 +5839,9 @@
     let kagamiHanoiScoreSubmitted = false;
     let kagamiHanoiStartedAt = 0;
     let kagamiHanoiElapsedMs = 0;
+    let kagamiHanoiCountdownTimer = null;
+    let kagamiHanoiClockTimer = null;
+    let kagamiHanoiIsRunning = false;
 
     function openKagamiHanoiApp() {
       if (!isKagamiHanoiAvailable()) return;
@@ -5875,15 +5887,37 @@
       kagamiHanoiMoves = 0;
       kagamiHanoiComplete = false;
       kagamiHanoiScoreSubmitted = false;
-      kagamiHanoiStartedAt = Date.now();
+      kagamiHanoiStartedAt = 0;
       kagamiHanoiElapsedMs = 0;
+      kagamiHanoiIsRunning = false;
+      if (kagamiHanoiCountdownTimer) clearTimeout(kagamiHanoiCountdownTimer);
+      if (kagamiHanoiClockTimer) clearInterval(kagamiHanoiClockTimer);
+      const timer = document.getElementById("hanoiTimer");
+      if (timer) timer.textContent = "0.00秒";
+      const countdown = document.getElementById("hanoiCountdown");
+      if (countdown) { countdown.textContent = "Ready?"; countdown.classList.remove("hidden"); }
+      const board = document.getElementById("hanoiBoard");
+      if (board) board.style.pointerEvents = "none";
       const saveStatus = document.getElementById("hanoiScoreSaveStatus");
       if (saveStatus) saveStatus.textContent = "";
       renderKagamiHanoi();
+      kagamiHanoiCountdownTimer = setTimeout(() => {
+        if (kagamiHanoiComplete) return;
+        if (countdown) countdown.textContent = "GO!";
+        kagamiHanoiStartedAt = Date.now();
+        kagamiHanoiIsRunning = true;
+        if (board) board.style.pointerEvents = "auto";
+        kagamiHanoiClockTimer = setInterval(() => {
+          if (!kagamiHanoiIsRunning || kagamiHanoiComplete) return;
+          const elapsed = Date.now() - kagamiHanoiStartedAt;
+          if (timer) timer.textContent = (elapsed / 1000).toFixed(2) + "秒";
+        }, 50);
+        setTimeout(() => countdown?.classList.add("hidden"), 650);
+      }, 1200);
     }
 
     function selectKagamiHanoiRod(rodIndex) {
-      if (kagamiHanoiComplete) return;
+      if (kagamiHanoiComplete || !kagamiHanoiIsRunning) return;
       const source = kagamiHanoiSelectedRod;
       if (source === null) {
         if (kagamiHanoiRods[rodIndex].length === 0) {
@@ -5905,7 +5939,13 @@
         kagamiHanoiMoves += 1;
         kagamiHanoiSelectedRod = null;
         kagamiHanoiComplete = kagamiHanoiRods[2].length === kagamiHanoiDiskCount;
-        if (kagamiHanoiComplete) kagamiHanoiElapsedMs = Date.now() - kagamiHanoiStartedAt;
+        if (kagamiHanoiComplete) {
+          kagamiHanoiElapsedMs = Date.now() - kagamiHanoiStartedAt;
+          kagamiHanoiIsRunning = false;
+          if (kagamiHanoiClockTimer) clearInterval(kagamiHanoiClockTimer);
+          const timer = document.getElementById("hanoiTimer");
+          if (timer) timer.textContent = (kagamiHanoiElapsedMs / 1000).toFixed(2) + "秒";
+        }
       }
       renderKagamiHanoi();
       if (kagamiHanoiComplete) submitKagamiHanoiScore();
@@ -5984,7 +6024,8 @@
         button.type = "button";
         button.className = "hanoi-rod w-full";
         button.setAttribute("aria-label", labels[rodIndex] + "の棒");
-        button.addEventListener("click", () => selectKagamiHanoiRod(rodIndex));
+        button.addEventListener("pointerdown", event => event.preventDefault());
+        button.addEventListener("click", () => { selectKagamiHanoiRod(rodIndex); button.blur(); });
         rod.forEach((diskSize) => {
           const disk = document.createElement("span");
           disk.className = "hanoi-disk" + (kagamiHanoiSelectedRod === rodIndex && diskSize === rod[rod.length - 1] ? " selected" : "");
