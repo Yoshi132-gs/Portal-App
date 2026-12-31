@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.11.10</title>
+  <title>Portal App v1.11.11</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -442,8 +442,9 @@
     .hanoi-countdown.hidden { display:none; }
     .hanoi-timer-value { font-variant-numeric:tabular-nums; white-space:nowrap; }
     .hanoi-rod { position:relative; min-width:0; height:clamp(230px,42vh,340px); display:flex; flex-direction:column-reverse; align-items:center; justify-content:flex-start; gap:3px; padding:0 2px 12px; border:1px solid #d9c39b; border-radius:16px; background:linear-gradient(180deg,rgba(255,255,255,.72),rgba(232,211,174,.58)); cursor:pointer; touch-action:manipulation; }
-    .hanoi-rod::before { content:""; position:absolute; z-index:0; bottom:12px; left:50%; transform:translateX(-50%); width:8px; height:calc(100% - 38px); border-radius:8px 8px 2px 2px; background:linear-gradient(90deg,#8b5a2b,#d6a45f,#8b5a2b); }
-    .hanoi-rod::after { content:""; position:absolute; z-index:0; bottom:8px; left:8%; right:8%; height:12px; border-radius:50%; background:linear-gradient(#bd8545,#805022); }
+    /* 中央の木製軸は使わず、鏡餅を置く台座だけを表示 */
+    .hanoi-rod::before { content:none; display:none; }
+    .hanoi-rod::after { content:""; position:absolute; z-index:0; bottom:5px; left:4%; right:4%; height:25px; border-radius:48% 48% 18px 18px / 55% 55% 35% 35%; background:linear-gradient(180deg,#fffdf5 0%,#f7ead0 48%,#d9b77e 52%,#fff8e8 64%,#c98b43 100%); border:2px solid #c18a48; box-shadow:0 4px 5px rgba(83,53,22,.2), inset 0 3px 4px rgba(255,255,255,.9); }
     .hanoi-disk { position:relative; z-index:1; flex:0 0 22px; height:22px; max-width:96%; border:2px solid #d6b66e; border-radius:50% / 65%; background:linear-gradient(180deg,#fff 0%,#fffdf1 55%,#e9dfc9 100%); box-shadow:0 2px 3px rgba(83,53,22,.22), inset 0 -4px 0 rgba(207,181,132,.22); }
     .hanoi-disk.selected { outline:3px solid #e59b32; outline-offset:1px; transform:translateY(-4px); }
     .hanoi-disk::after { content:""; position:absolute; left:12%; right:12%; bottom:3px; height:3px; border-radius:50%; background:#d7a84e; opacity:.8; }
@@ -2821,7 +2822,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.11.10';
+    const APP_VERSION = 'v1.11.11';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
