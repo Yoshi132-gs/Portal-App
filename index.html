@@ -3150,7 +3150,7 @@
 
     function isKagamiHanoiAvailable() {
       const now = new Date();
-      return window.currentCustomId === "Yoshi132"
+      return String(window.currentCustomId || "").toLowerCase() === "yoshi132"
         && now.getMonth() === 0
         && now.getDate() >= 1
         && now.getDate() <= 10;
@@ -5804,9 +5804,11 @@
       const labels = ["左", "中央", "右"];
       const diskWidths = [42, 55, 68, 81, 94];
       kagamiHanoiRods.forEach((rod, rodIndex) => {
+        const wrap = document.createElement("div");
+        wrap.className = "min-w-0";
         const button = document.createElement("button");
         button.type = "button";
-        button.className = "hanoi-rod";
+        button.className = "hanoi-rod w-full";
         button.setAttribute("aria-label", labels[rodIndex] + "の棒");
         button.addEventListener("click", () => selectKagamiHanoiRod(rodIndex));
         rod.forEach((diskSize) => {
@@ -5816,11 +5818,12 @@
           disk.setAttribute("aria-hidden", "true");
           button.appendChild(disk);
         });
-        board.appendChild(button);
+        wrap.appendChild(button);
         const label = document.createElement("div");
         label.className = "hanoi-rod-label text-center";
         label.textContent = labels[rodIndex] + "の棒";
-        board.appendChild(label);
+        wrap.appendChild(label);
+        board.appendChild(wrap);
       });
       document.getElementById("hanoiMoveCount").textContent = String(kagamiHanoiMoves);
       const status = document.getElementById("hanoiStatus");
