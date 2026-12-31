@@ -1000,7 +1000,7 @@ service cloud.firestore {
       // 自分のUID・種目ごとの記録だけ作成可能。
       allow create: if isSignedIn()
         && request.resource.data.keys().hasOnly([
-          "uid", "customId", "diskCount", "moves", "elapsedMs", "createdAt"
+          "uid", "customId", "diskCount", "moves", "elapsedMs", "deviceType", "createdAt"
         ])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.customId is string
@@ -1015,6 +1015,8 @@ service cloud.firestore {
         && request.resource.data.elapsedMs is int
         && request.resource.data.elapsedMs >= 0
         && request.resource.data.elapsedMs <= 86400000
+        && request.resource.data.deviceType is string
+        && request.resource.data.deviceType in ["pc", "mobile", "tablet", "unknown"]
         && request.resource.data.createdAt is string;
 
       // 本人の自己ベスト更新のみ許可。UIDと種目は変更不可。
@@ -1025,7 +1027,7 @@ service cloud.firestore {
         && request.resource.data.diskCount == resource.data.diskCount
         && scoreId == request.auth.uid + "_" + string(request.resource.data.diskCount)
         && request.resource.data.keys().hasOnly([
-          "uid", "customId", "diskCount", "moves", "elapsedMs", "createdAt"
+          "uid", "customId", "diskCount", "moves", "elapsedMs", "deviceType", "createdAt"
         ])
         && request.resource.data.customId is string
         && request.resource.data.customId.size() >= 1
@@ -1036,6 +1038,8 @@ service cloud.firestore {
         && request.resource.data.elapsedMs is int
         && request.resource.data.elapsedMs >= 0
         && request.resource.data.elapsedMs <= 86400000
+        && request.resource.data.deviceType is string
+        && request.resource.data.deviceType in ["pc", "mobile", "tablet", "unknown"]
         && request.resource.data.createdAt is string
         && (
           request.resource.data.moves < resource.data.moves
