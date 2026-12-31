@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.11.0</title>
+  <title>Portal App v1.11.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -600,6 +600,7 @@
           <span>編集</span>
         </button>
         <button
+          id="viewerReloadBtn"
           type="button"
           onclick="reloadApp()"
           title="再読み込み"
@@ -2761,7 +2762,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.11.0';
+    const APP_VERSION = 'v1.11.1';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -3579,6 +3580,7 @@
       frame?.classList.remove("hidden");
       document.getElementById("iframeLoader")?.classList.remove("hidden");
       extLink?.classList.remove("hidden");
+      document.getElementById("viewerReloadBtn")?.classList.remove("hidden");
 
       if (titleEl) titleEl.textContent = app.name;
       if (extLink) extLink.href = app.url || "#";
@@ -5826,6 +5828,7 @@
       const viewer = document.getElementById("appViewer");
       document.getElementById("viewerTitle").textContent = "鏡餅ハノイ";
       document.getElementById("viewerExternalLink")?.classList.add("hidden");
+      document.getElementById("viewerReloadBtn")?.classList.add("hidden");
       document.getElementById("viewerEditAppBtn")?.classList.add("hidden");
       document.getElementById("viewerHomeBtn")?.classList.add("hidden");
       document.getElementById("appFrame")?.classList.add("hidden");
