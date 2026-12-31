@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Portal App v1.10.4</title>
+  <title>Portal App v1.10.5</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1457,6 +1457,16 @@
           </div>
         </div>
 
+        <div id="adminHiddenAppsSetting" class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-amber-200">隠しアプリを表示</div>
+              <div class="mt-0.5 text-[11px] text-slate-300">期間外でも季節限定アプリをテスト表示します。</div>
+            </div>
+            <button id="adminHiddenAppsToggle" type="button" role="switch" aria-checked="false" onclick="toggleAdminHiddenApps()" class="shrink-0 rounded-full bg-slate-700 px-3 py-1.5 text-xs font-bold text-white transition">OFF</button>
+          </div>
+        </div>
+
         <button
           type="button"
           onclick="triggerAvatarUpload()"
@@ -2700,7 +2710,7 @@
     // =========================================================
     // 1. 純正アプリ定義・定数・状態管理
     // =========================================================
-    const APP_VERSION = 'v1.10.4';
+    const APP_VERSION = 'v1.10.5';
     const APP_TITLE = `Portal App ${APP_VERSION}`;
 
     const LIME_BUBBLE_SVG = `
@@ -3115,12 +3125,40 @@
       renderStoreAppsList();
     };
 
+    const ADMIN_HIDDEN_APPS_KEY = "portal_admin_show_hidden_apps_v1";
+
+    function isAdminShowingHiddenApps() {
+      return window.currentUserRole === "admin"
+        && localStorage.getItem(ADMIN_HIDDEN_APPS_KEY) === "true";
+    }
+
+    function updateAdminHiddenAppsSetting() {
+      const setting = document.getElementById("adminHiddenAppsSetting");
+      const toggle = document.getElementById("adminHiddenAppsToggle");
+      const isAdmin = window.currentUserRole === "admin";
+      setting?.classList.toggle("hidden", !isAdmin);
+      if (toggle) {
+        const enabled = isAdminShowingHiddenApps();
+        toggle.textContent = enabled ? "ON" : "OFF";
+        toggle.setAttribute("aria-checked", String(enabled));
+        toggle.classList.toggle("bg-emerald-600", enabled);
+        toggle.classList.toggle("bg-slate-700", !enabled);
+      }
+    }
+
+    function toggleAdminHiddenApps() {
+      if (window.currentUserRole !== "admin") return;
+      const next = !isAdminShowingHiddenApps();
+      localStorage.setItem(ADMIN_HIDDEN_APPS_KEY, String(next));
+      updateAdminHiddenAppsSetting();
+      renderAppGrid();
+      showToast(next ? "隠しアプリを表示します。" : "隠しアプリを非表示にしました。");
+    }
+
     function isKagamiHanoiAvailable() {
       const now = new Date();
-      return String(window.currentCustomId || "").toLowerCase() === "yoshi132"
-        && now.getMonth() === 0
-        && now.getDate() >= 1
-        && now.getDate() <= 10;
+      const seasonalPeriod = now.getMonth() === 0 && now.getDate() >= 1 && now.getDate() <= 10;
+      return seasonalPeriod || isAdminShowingHiddenApps();
     }
 
     function renderAppGrid() {
@@ -5411,6 +5449,9 @@
       const infoSection = document.getElementById("accountInfoSection");
       const loggedInIdEl = document.getElementById("loggedInCustomId");
       const adminModalBadge = document.getElementById("adminModalBadge");
+
+      window.currentUserRole = isLoggedIn ? (role === "admin" ? "admin" : "user") : "user";
+      updateAdminHiddenAppsSetting();
 
       if (isLoggedIn && customId) {
         if (authLabel) authLabel.textContent = `@${customId}`;
